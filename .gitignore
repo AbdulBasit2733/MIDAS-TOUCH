@@ -1,0 +1,55 @@
+# ── Dependencies ──────────────────────────────────────────────
+node_modules/
+.pnp/
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# ── Environment & Secrets (NEVER commit) ──────────────────────
+.env
+.env.*
+!.env.example
+credentials.json
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+
+# ── Next.js (`afe-admin`) ─────────────────────────────────────
+.next/
+out/
+build/
+coverage/
+.vercel/
+next-env.d.ts
+*.tsbuildinfo
+
+# ── Expo / React Native (`A.F.E-App`) ─────────────────────────
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+.metro-health-check*
+/A.F.E-App/ios/
+/A.F.E-App/android/
+
+# ── Logs & Debug ──────────────────────────────────────────────
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.pnpm-debug.*
+
+# ── OS / Editor ───────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

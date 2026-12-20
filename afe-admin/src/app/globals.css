@@ -1,0 +1,196 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-serif);
+  --font-heading: var(--font-heading);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/*
+ * 60-30-10 Indigo Color System
+ * 60% Dominant:  Calm neutral canvas (--background / --foreground)
+ * 30% Secondary: Structured slate-indigo surfaces (--card, --sidebar, --secondary, --muted, --border)
+ * 10% Accent:    Deep executive indigo (--primary, --ring, --sidebar-primary, --chart-1)
+ */
+:root {
+  /* 60% Dominant Canvas */
+  --background: oklch(0.986 0.004 265);
+  --foreground: oklch(0.175 0.025 265);
+
+  /* 30% Secondary Surfaces & Structure */
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.175 0.025 265);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.175 0.025 265);
+  --secondary: oklch(0.948 0.014 265);
+  --secondary-foreground: oklch(0.24 0.035 265);
+  --muted: oklch(0.952 0.011 265);
+  --muted-foreground: oklch(0.47 0.028 264);
+  --accent: oklch(0.935 0.026 266);
+  --accent-foreground: oklch(0.28 0.095 266);
+  --border: oklch(0.905 0.013 265);
+  --input: oklch(0.892 0.015 265);
+
+  /* 10% Focused Indigo Accent */
+  --primary: oklch(0.455 0.205 266);
+  --primary-foreground: oklch(0.99 0.002 266);
+  --ring: oklch(0.54 0.19 266);
+
+  /* Semantic Status */
+  --destructive: oklch(0.577 0.22 25);
+  --success: oklch(0.53 0.145 162);
+  --success-foreground: oklch(0.985 0.008 162);
+  --warning: oklch(0.68 0.155 75);
+  --warning-foreground: oklch(0.20 0.04 70);
+
+  /* Calibrated Financial Charts (Indigo hero + complementary semantic tones) */
+  --chart-1: oklch(0.48 0.20 266);
+  --chart-2: oklch(0.58 0.15 162);
+  --chart-3: oklch(0.56 0.12 220);
+  --chart-4: oklch(0.70 0.15 75);
+  --chart-5: oklch(0.54 0.035 262);
+
+  --radius: 0.625rem;
+
+  /* 30% Structured Sidebar */
+  --sidebar: oklch(0.962 0.010 265);
+  --sidebar-foreground: oklch(0.20 0.028 265);
+  --sidebar-primary: oklch(0.455 0.205 266);
+  --sidebar-primary-foreground: oklch(0.99 0.002 266);
+  --sidebar-accent: oklch(0.922 0.028 266);
+  --sidebar-accent-foreground: oklch(0.30 0.115 266);
+  --sidebar-border: oklch(0.902 0.013 265);
+  --sidebar-ring: oklch(0.54 0.19 266);
+}
+
+.dark {
+  /* 60% Dominant Canvas */
+  --background: oklch(0.140 0.018 265);
+  --foreground: oklch(0.965 0.008 265);
+
+  /* 30% Secondary Surfaces & Structure */
+  --card: oklch(0.188 0.022 265);
+  --card-foreground: oklch(0.965 0.008 265);
+  --popover: oklch(0.195 0.022 265);
+  --popover-foreground: oklch(0.965 0.008 265);
+  --secondary: oklch(0.245 0.028 265);
+  --secondary-foreground: oklch(0.955 0.008 265);
+  --muted: oklch(0.235 0.025 265);
+  --muted-foreground: oklch(0.70 0.022 264);
+  --accent: oklch(0.275 0.045 266);
+  --accent-foreground: oklch(0.93 0.035 266);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+
+  /* 10% Focused Indigo Accent */
+  --primary: oklch(0.64 0.185 266);
+  --primary-foreground: oklch(0.99 0.002 266);
+  --ring: oklch(0.66 0.175 266);
+
+  /* Semantic Status */
+  --destructive: oklch(0.68 0.19 24);
+  --success: oklch(0.66 0.15 162);
+  --success-foreground: oklch(0.12 0.02 162);
+  --warning: oklch(0.76 0.14 78);
+  --warning-foreground: oklch(0.18 0.04 70);
+
+  /* Calibrated Financial Charts */
+  --chart-1: oklch(0.66 0.185 266);
+  --chart-2: oklch(0.66 0.15 162);
+  --chart-3: oklch(0.66 0.12 220);
+  --chart-4: oklch(0.76 0.14 78);
+  --chart-5: oklch(0.66 0.04 262);
+
+  /* 30% Structured Sidebar */
+  --sidebar: oklch(0.165 0.020 265);
+  --sidebar-foreground: oklch(0.955 0.008 265);
+  --sidebar-primary: oklch(0.64 0.185 266);
+  --sidebar-primary-foreground: oklch(0.99 0.002 266);
+  --sidebar-accent: oklch(0.265 0.048 266);
+  --sidebar-accent-foreground: oklch(0.93 0.04 266);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.66 0.175 266);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* Architectural grid motif for the branded split-screen auth panel */
+.auth-brand-panel {
+  background-color: oklch(0.24 0.095 266);
+  background-image:
+    radial-gradient(circle at 18% 18%, oklch(0.45 0.19 266 / 0.55), transparent 48%),
+    radial-gradient(circle at 86% 84%, oklch(0.38 0.16 250 / 0.45), transparent 46%),
+    linear-gradient(to right, oklch(1 0 0 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(1 0 0 / 0.05) 1px, transparent 1px);
+  background-size: auto, auto, 36px 36px, 36px 36px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
