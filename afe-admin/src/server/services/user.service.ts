@@ -89,10 +89,14 @@ export const userService = {
       await dbSession.commitTransaction();
 
       const baseUrl = (process.env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+      const verifyUrl = `${baseUrl}/api/v1/users/verify-email/${rawToken}`;
+      if (process.env.NODE_ENV !== "production" && !process.env.SENDGRID_API_KEY) {
+        console.info(`[DEV_VERIFY_EMAIL] ${created.email} -> ${verifyUrl}`);
+      }
       sendEmail(
         created.email,
         "Verify Your A.F.E Account",
-        verifyEmailTemplate(`${baseUrl}/api/v1/users/verify-email/${rawToken}`)
+        verifyEmailTemplate(verifyUrl)
       ).catch((err) => console.error("[USER_VERIFY_EMAIL_ERR]", err));
     } catch (err) {
       if (dbSession.inTransaction()) await dbSession.abortTransaction();

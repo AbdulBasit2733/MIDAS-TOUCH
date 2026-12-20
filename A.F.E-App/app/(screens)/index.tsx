@@ -5,7 +5,6 @@ import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,24 +12,32 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenContainer } from "@/src/components/layout/ScreenContainer";
 import { SectionHeader } from "@/src/components/layout/SectionHeader";
 import { AppButton } from "@/src/components/ui/AppButton";
 import { AppCard } from "@/src/components/ui/AppCard";
-import { AppInput } from "@/src/components/ui/AppInput";
+import {
+  AppInput,
+  getInputSurfaceStyle,
+  sharedInputBoxStyle,
+} from "@/src/components/ui/AppInput";
 import { ChipGroup, type ChipOption } from "@/src/components/ui/ChipGroup";
-import { COLORS } from "@/src/config/theme";
+import { BREAKPOINTS, SPACING } from "@/src/config/theme";
 import {
   InsuranceEditorModal,
   InvestmentEditorModal,
+  mapInsuranceRows,
+  mapInvestmentRows,
+  PortfolioListSection,
 } from "@/src/features/sessions/PortfolioEditors";
 import { useAppDispatch, useAppSelector } from "@/src/hooks/use-redux";
+import { useTheme } from "@/src/hooks/use-theme";
 import { useUpdateUserDetailsMutation } from "@/src/store/endpoints/user.api";
 import { setUser } from "@/src/store/slices/auth.slice";
 import type { Gender, Insurance, Investment } from "@/src/types/user";
 import {
   formatDate,
-  formatExactCurrency,
   getApiErrorMessage,
   getInitials,
 } from "@/src/utils/format";
@@ -44,6 +51,8 @@ const GENDER_OPTIONS: ChipOption<Gender>[] = [
 ];
 
 export default function EditProfileScreen() {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const dispatch = useAppDispatch();
   const { user } = useAppSelector((state) => state.auth);
   const [updateUserDetails, { isLoading }] = useUpdateUserDetailsMutation();
@@ -61,22 +70,34 @@ export default function EditProfileScreen() {
   const [city, setCity] = useState(user?.city ?? "");
   const [country, setCountry] = useState(user?.country ?? "");
   const [income, setIncome] = useState(user?.income ? String(user.income) : "0");
-  const [netWorth, setNetWorth] = useState(user?.netWorth ? String(user.netWorth) : "0");
+  const [netWorth, setNetWorth] = useState(
+    user?.netWorth ? String(user.netWorth) : "0"
+  );
   const [aadharCard, setAadharCard] = useState(user?.aadharCard ?? "");
   const [panCard, setPanCard] = useState(user?.panCard ?? "");
-  const [previewPic, setPreviewPic] = useState<string | null>(user?.profilePic || null);
-  const [insurances, setInsurances] = useState<Insurance[]>(user?.insurances ?? []);
-  const [investments, setInvestments] = useState<Investment[]>(user?.investments ?? []);
+  const [previewPic, setPreviewPic] = useState<string | null>(
+    user?.profilePic || null
+  );
+  const [insurances, setInsurances] = useState<Insurance[]>(
+    user?.insurances ?? []
+  );
+  const [investments, setInvestments] = useState<Investment[]>(
+    user?.investments ?? []
+  );
 
   const [insuranceModalOpen, setInsuranceModalOpen] = useState(false);
-  const [editingInsuranceIdx, setEditingInsuranceIdx] = useState<number | null>(null);
+  const [editingInsuranceIdx, setEditingInsuranceIdx] = useState<number | null>(
+    null
+  );
   const [draftInsurance, setDraftInsurance] = useState<Insurance>({
     type: "",
     companyName: "",
   });
 
   const [investmentModalOpen, setInvestmentModalOpen] = useState(false);
-  const [editingInvestmentIdx, setEditingInvestmentIdx] = useState<number | null>(null);
+  const [editingInvestmentIdx, setEditingInvestmentIdx] = useState<
+    number | null
+  >(null);
   const [draftInvestment, setDraftInvestment] = useState<Investment>({
     investmentType: "",
     amount: 0,
@@ -105,7 +126,10 @@ export default function EditProfileScreen() {
 
   const handleSave = async () => {
     if (firstname.trim().length < 2 || lastname.trim().length < 2) {
-      toast.error("Invalid name", "First and last name must be at least 2 characters.");
+      toast.error(
+        "Invalid name",
+        "First and last name must be at least 2 characters."
+      );
       return;
     }
     const cleanPhone = phone.replace(/\D/g, "");
@@ -120,7 +144,10 @@ export default function EditProfileScreen() {
     }
     const cleanPan = panCard.trim().toUpperCase();
     if (cleanPan && !REGEX.pan.test(cleanPan)) {
-      toast.error("Invalid PAN", "Leave blank or enter a valid 10-character PAN.");
+      toast.error(
+        "Invalid PAN",
+        "Leave blank or enter a valid 10-character PAN."
+      );
       return;
     }
 
@@ -140,7 +167,10 @@ export default function EditProfileScreen() {
         aadharCard: cleanAadhar || null,
         panCard: cleanPan || null,
         profilePic: isValidHttpUrl(previewPic) ? previewPic! : undefined,
-        insurances: insurances.map(({ type, companyName }) => ({ type, companyName })),
+        insurances: insurances.map(({ type, companyName }) => ({
+          type,
+          companyName,
+        })),
         investments: investments.map(({ investmentType, amount }) => ({
           investmentType,
           amount,
@@ -159,24 +189,35 @@ export default function EditProfileScreen() {
   };
 
   return (
-    <ScreenContainer>
+    <ScreenContainer edges={["top"]}>
       <SectionHeader title="Edit Profile" onBack={() => router.back()} />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="flex-1"
+        style={{ flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 40 }}
+          contentContainerStyle={{
+            padding: SPACING.lg,
+            paddingBottom: SPACING["3xl"],
+          }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View className="items-center py-2">
+          <View
+            style={{
+              gap: SPACING.lg,
+              width: "100%",
+              maxWidth: BREAKPOINTS.maxForm,
+              alignSelf: "center",
+            }}
+          >
+          <View style={{ alignItems: "center", paddingVertical: SPACING.sm }}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Change profile picture"
               onPress={pickFromLibrary}
-              className="relative"
+              style={{ position: "relative" }}
             >
               {previewPic ? (
                 <Image
@@ -185,31 +226,82 @@ export default function EditProfileScreen() {
                   contentFit="cover"
                 />
               ) : (
-                <View className="h-[92px] w-[92px] items-center justify-center rounded-full bg-primary">
-                  <Text className="font-poppins-bold text-2xl text-white">
+                <View
+                  style={{
+                    height: 92,
+                    width: 92,
+                    borderRadius: 46,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: colors.primary,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: "Poppins-Bold",
+                      fontSize: 24,
+                      color: colors.onPrimary,
+                      includeFontPadding: false,
+                    }}
+                  >
                     {getInitials(firstname, lastname)}
                   </Text>
                 </View>
               )}
-              <View className="absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-full border-2 border-canvas bg-primary">
-                <Ionicons name="camera" size={14} color="#FFFFFF" />
+              <View
+                style={{
+                  position: "absolute",
+                  bottom: 0,
+                  right: 0,
+                  height: 32,
+                  width: 32,
+                  borderRadius: 16,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderWidth: 2,
+                  borderColor: colors.canvas,
+                  backgroundColor: colors.primary,
+                }}
+              >
+                <Ionicons name="camera" size={14} color={colors.onPrimary} />
               </View>
             </Pressable>
-            <Text className="mt-2 font-poppins-regular text-xs text-ink-muted">
+            <Text
+              style={{
+                marginTop: SPACING.sm,
+                fontFamily: "Poppins-Regular",
+                fontSize: 12,
+                color: colors.inkMuted,
+              }}
+            >
               Uses Android System Photo Picker
             </Text>
           </View>
 
-          <AppCard className="gap-3.5">
-            <Text className="font-poppins-bold text-sm text-ink">
+          <AppCard style={{ gap: 14 }}>
+            <Text
+              style={{
+                fontFamily: "Poppins-SemiBold",
+                fontSize: 14,
+                color: colors.ink,
+              }}
+            >
               Personal Information
             </Text>
-            <View className="flex-row gap-3">
-              <View className="flex-1">
-                <AppInput label="First Name" value={firstname} onChangeText={setFirstname} />
+            <View style={{ flexDirection: "row", gap: SPACING.md }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppInput
+                  label="First Name"
+                  value={firstname}
+                  onChangeText={setFirstname}
+                />
               </View>
-              <View className="flex-1">
-                <AppInput label="Last Name" value={lastname} onChangeText={setLastname} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppInput
+                  label="Last Name"
+                  value={lastname}
+                  onChangeText={setLastname}
+                />
               </View>
             </View>
             <AppInput
@@ -226,21 +318,58 @@ export default function EditProfileScreen() {
               maxLength={10}
               leftIcon="call-outline"
             />
-            <View className="gap-1.5">
-              <Text className="text-xs font-poppins-medium text-ink-secondary tracking-wide">
+            <View style={{ gap: 6 }}>
+              <Text
+                style={{
+                  fontFamily: "Poppins-Medium",
+                  fontSize: 12,
+                  color: colors.inkSecondary,
+                  includeFontPadding: false,
+                }}
+              >
                 Date of Birth
               </Text>
               <Pressable
                 onPress={() => setShowDatePicker(true)}
-                className="min-h-[48px] flex-row items-center justify-between rounded-xl border border-border bg-surface px-3.5"
+                style={[
+                  sharedInputBoxStyle.base,
+                  sharedInputBoxStyle.singleLine,
+                  getInputSurfaceStyle({ palette: colors }),
+                  { justifyContent: "space-between" },
+                ]}
               >
-                <View className="flex-row items-center gap-2.5">
-                  <Ionicons name="calendar-outline" size={18} color={COLORS.primary} />
-                  <Text className="font-poppins-regular text-sm text-ink">
+                <View
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                  }}
+                >
+                  <Ionicons
+                    name="calendar-outline"
+                    size={18}
+                    color={colors.primary}
+                  />
+                  <Text
+                    style={{
+                      fontFamily: "Poppins-Regular",
+                      fontSize: 14,
+                      color: dob ? colors.ink : colors.inkSubtle,
+                      includeFontPadding: false,
+                      ...(dob ? { fontVariant: ["tabular-nums"] } : null),
+                    }}
+                    numberOfLines={1}
+                  >
                     {dob ? formatDate(dob, "dd MMM yyyy") : "Select date"}
                   </Text>
                 </View>
-                <Ionicons name="chevron-down" size={16} color={COLORS.inkMuted} />
+                <Ionicons
+                  name="chevron-down"
+                  size={16}
+                  color={colors.inkMuted}
+                />
               </Pressable>
             </View>
             {showDatePicker ? (
@@ -269,8 +398,16 @@ export default function EditProfileScreen() {
             />
           </AppCard>
 
-          <AppCard className="gap-3.5">
-            <Text className="font-poppins-bold text-sm text-ink">Address</Text>
+          <AppCard style={{ gap: 14 }}>
+            <Text
+              style={{
+                fontFamily: "Poppins-SemiBold",
+                fontSize: 14,
+                color: colors.ink,
+              }}
+            >
+              Address
+            </Text>
             <AppInput
               label="Street Address"
               value={address}
@@ -278,22 +415,32 @@ export default function EditProfileScreen() {
               multiline
               leftIcon="location-outline"
             />
-            <View className="flex-row gap-3">
-              <View className="flex-1">
+            <View style={{ flexDirection: "row", gap: SPACING.md }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <AppInput label="City" value={city} onChangeText={setCity} />
               </View>
-              <View className="flex-1">
-                <AppInput label="Country" value={country} onChangeText={setCountry} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppInput
+                  label="Country"
+                  value={country}
+                  onChangeText={setCountry}
+                />
               </View>
             </View>
           </AppCard>
 
-          <AppCard className="gap-3.5">
-            <Text className="font-poppins-bold text-sm text-ink">
+          <AppCard style={{ gap: 14 }}>
+            <Text
+              style={{
+                fontFamily: "Poppins-SemiBold",
+                fontSize: 14,
+                color: colors.ink,
+              }}
+            >
               Financial & Optional Documents
             </Text>
-            <View className="flex-row gap-3">
-              <View className="flex-1">
+            <View style={{ flexDirection: "row", gap: SPACING.md }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <AppInput
                   label="Annual Income (₹)"
                   value={income}
@@ -301,7 +448,7 @@ export default function EditProfileScreen() {
                   keyboardType="numeric"
                 />
               </View>
-              <View className="flex-1">
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <AppInput
                   label="Net Worth (₹)"
                   value={netWorth}
@@ -330,148 +477,75 @@ export default function EditProfileScreen() {
             />
           </AppCard>
 
-          <AppCard>
-            <View className="mb-3 flex-row items-center justify-between">
-              <Text className="font-poppins-bold text-sm text-ink">
-                Insurances ({insurances.length})
-              </Text>
-              <AppButton
-                label="Add"
-                size="sm"
-                variant="secondary"
-                leftIcon={<Ionicons name="add" size={16} color={COLORS.primary} />}
-                onPress={() => {
-                  setDraftInsurance({ type: "", companyName: "" });
-                  setEditingInsuranceIdx(null);
-                  setInsuranceModalOpen(true);
-                }}
-              />
-            </View>
-            {insurances.length === 0 ? (
-              <Text className="font-poppins-regular text-xs text-ink-muted">
-                No insurances added yet.
-              </Text>
-            ) : (
-              <View className="gap-2">
-                {insurances.map((item, idx) => (
-                  <View
-                    key={`${item.type}-${idx}`}
-                    className="flex-row items-center justify-between rounded-xl border border-border bg-canvas px-3.5 py-2.5"
-                  >
-                    <View className="flex-1 pr-2">
-                      <Text className="font-poppins-bold text-xs text-ink">{item.type}</Text>
-                      <Text className="font-poppins-regular text-xs text-ink-muted">
-                        {item.companyName}
-                      </Text>
-                    </View>
-                    <View className="flex-row gap-2">
-                      <Pressable
-                        onPress={() => {
-                          setDraftInsurance(item);
-                          setEditingInsuranceIdx(idx);
-                          setInsuranceModalOpen(true);
-                        }}
-                      >
-                        <Ionicons name="create-outline" size={18} color={COLORS.primary} />
-                      </Pressable>
-                      <Pressable
-                        onPress={() =>
-                          Alert.alert("Remove insurance?", "Delete this entry?", [
-                            { text: "Cancel", style: "cancel" },
-                            {
-                              text: "Remove",
-                              style: "destructive",
-                              onPress: () =>
-                                setInsurances((prev) => prev.filter((_, i) => i !== idx)),
-                            },
-                          ])
-                        }
-                      >
-                        <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
-                      </Pressable>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
-          </AppCard>
-
-          <AppCard>
-            <View className="mb-3 flex-row items-center justify-between">
-              <Text className="font-poppins-bold text-sm text-ink">
-                Investments ({investments.length})
-              </Text>
-              <AppButton
-                label="Add"
-                size="sm"
-                variant="secondary"
-                leftIcon={<Ionicons name="add" size={16} color={COLORS.primary} />}
-                onPress={() => {
-                  setDraftInvestment({ investmentType: "", amount: 0 });
-                  setEditingInvestmentIdx(null);
-                  setInvestmentModalOpen(true);
-                }}
-              />
-            </View>
-            {investments.length === 0 ? (
-              <Text className="font-poppins-regular text-xs text-ink-muted">
-                No investments added yet.
-              </Text>
-            ) : (
-              <View className="gap-2">
-                {investments.map((item, idx) => (
-                  <View
-                    key={`${item.investmentType}-${idx}`}
-                    className="flex-row items-center justify-between rounded-xl border border-border bg-canvas px-3.5 py-2.5"
-                  >
-                    <View className="flex-1 pr-2">
-                      <Text className="font-poppins-bold text-xs text-ink">
-                        {item.investmentType}
-                      </Text>
-                      <Text className="font-poppins-medium text-xs text-primary">
-                        {formatExactCurrency(item.amount)}
-                      </Text>
-                    </View>
-                    <View className="flex-row gap-2">
-                      <Pressable
-                        onPress={() => {
-                          setDraftInvestment(item);
-                          setEditingInvestmentIdx(idx);
-                          setInvestmentModalOpen(true);
-                        }}
-                      >
-                        <Ionicons name="create-outline" size={18} color={COLORS.primary} />
-                      </Pressable>
-                      <Pressable
-                        onPress={() =>
-                          Alert.alert("Remove investment?", "Delete this entry?", [
-                            { text: "Cancel", style: "cancel" },
-                            {
-                              text: "Remove",
-                              style: "destructive",
-                              onPress: () =>
-                                setInvestments((prev) => prev.filter((_, i) => i !== idx)),
-                            },
-                          ])
-                        }
-                      >
-                        <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
-                      </Pressable>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
-          </AppCard>
-
-          <AppButton
-            label={isLoading ? "Saving changes..." : "Save Profile"}
-            size="lg"
-            fullWidth
-            loading={isLoading}
-            onPress={handleSave}
+          <PortfolioListSection
+            title="Insurances"
+            emptyText="No insurances added yet."
+            removeTitle="Remove insurance?"
+            rows={mapInsuranceRows(insurances)}
+            onAdd={() => {
+              setDraftInsurance({ type: "", companyName: "" });
+              setEditingInsuranceIdx(null);
+              setInsuranceModalOpen(true);
+            }}
+            onEdit={(idx) => {
+              setDraftInsurance(insurances[idx]);
+              setEditingInsuranceIdx(idx);
+              setInsuranceModalOpen(true);
+            }}
+            onRemove={(idx) =>
+              setInsurances((prev) => prev.filter((_, i) => i !== idx))
+            }
           />
+
+          <PortfolioListSection
+            title="Investments"
+            emptyText="No investments added yet."
+            removeTitle="Remove investment?"
+            rows={mapInvestmentRows(investments)}
+            onAdd={() => {
+              setDraftInvestment({ investmentType: "", amount: 0 });
+              setEditingInvestmentIdx(null);
+              setInvestmentModalOpen(true);
+            }}
+            onEdit={(idx) => {
+              setDraftInvestment(investments[idx]);
+              setEditingInvestmentIdx(idx);
+              setInvestmentModalOpen(true);
+            }}
+            onRemove={(idx) =>
+              setInvestments((prev) => prev.filter((_, i) => i !== idx))
+            }
+          />
+          </View>
         </ScrollView>
+
+        {/* Sticky bottom save bar */}
+        <View
+          style={{
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            backgroundColor: colors.surface,
+            paddingTop: SPACING.md,
+            paddingBottom: Math.max(insets.bottom, SPACING.md),
+            paddingHorizontal: SPACING.lg,
+          }}
+        >
+          <View
+            style={{
+              width: "100%",
+              maxWidth: BREAKPOINTS.maxForm,
+              alignSelf: "center",
+            }}
+          >
+            <AppButton
+              label={isLoading ? "Saving changes..." : "Save Profile"}
+              size="lg"
+              fullWidth
+              loading={isLoading}
+              onPress={handleSave}
+            />
+          </View>
+        </View>
       </KeyboardAvoidingView>
 
       <InsuranceEditorModal
@@ -480,14 +554,23 @@ export default function EditProfileScreen() {
         isEditing={editingInsuranceIdx !== null}
         onChange={setDraftInsurance}
         onSave={() => {
-          if (!draftInsurance.type.trim() || !draftInsurance.companyName.trim()) {
-            toast.error("Missing fields", "Enter both insurance type and provider.");
+          if (
+            !draftInsurance.type.trim() ||
+            !draftInsurance.companyName.trim()
+          ) {
+            toast.error(
+              "Missing fields",
+              "Enter both insurance type and provider."
+            );
             return;
           }
           setInsurances((prev) => {
             const next = [...prev];
-            if (editingInsuranceIdx !== null) next[editingInsuranceIdx] = draftInsurance;
-            else next.push(draftInsurance);
+            if (editingInsuranceIdx !== null) {
+              next[editingInsuranceIdx] = draftInsurance;
+            } else {
+              next.push(draftInsurance);
+            }
             return next;
           });
           setInsuranceModalOpen(false);
@@ -501,14 +584,23 @@ export default function EditProfileScreen() {
         isEditing={editingInvestmentIdx !== null}
         onChange={setDraftInvestment}
         onSave={() => {
-          if (!draftInvestment.investmentType.trim() || draftInvestment.amount < 0) {
-            toast.error("Invalid entry", "Enter an investment type and valid amount.");
+          if (
+            !draftInvestment.investmentType.trim() ||
+            draftInvestment.amount < 0
+          ) {
+            toast.error(
+              "Invalid entry",
+              "Enter an investment type and valid amount."
+            );
             return;
           }
           setInvestments((prev) => {
             const next = [...prev];
-            if (editingInvestmentIdx !== null) next[editingInvestmentIdx] = draftInvestment;
-            else next.push(draftInvestment);
+            if (editingInvestmentIdx !== null) {
+              next[editingInvestmentIdx] = draftInvestment;
+            } else {
+              next.push(draftInvestment);
+            }
             return next;
           });
           setInvestmentModalOpen(false);

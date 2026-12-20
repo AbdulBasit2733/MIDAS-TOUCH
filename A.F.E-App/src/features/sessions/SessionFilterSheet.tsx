@@ -1,9 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Modal, Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppButton } from "@/src/components/ui/AppButton";
 import { ChipGroup, type ChipOption } from "@/src/components/ui/ChipGroup";
-import { COLORS } from "@/src/config/theme";
+import { RADIUS, SPACING } from "@/src/config/theme";
+import { useTheme } from "@/src/hooks/use-theme";
 import type { SessionMode, SessionType } from "@/src/types/session";
 
 const TYPE_OPTIONS: ChipOption<"ALL" | SessionType>[] = [
@@ -37,6 +39,9 @@ export function SessionFilterSheet({
   onReset,
   onClose,
 }: SessionFilterSheetProps) {
+  const insets = useSafeAreaInsets();
+  const { colors, raised } = useTheme();
+
   return (
     <Modal
       visible={visible}
@@ -47,29 +52,72 @@ export function SessionFilterSheet({
     >
       <Pressable
         onPress={onClose}
-        className="flex-1 justify-end bg-slate-950/45"
+        style={{
+          flex: 1,
+          justifyContent: "flex-end",
+          backgroundColor: colors.scrim,
+        }}
       >
         <Pressable
           onPress={() => {}}
-          className="rounded-t-3xl border-t border-border bg-surface px-5 pb-8 pt-4"
+          style={{
+            backgroundColor: colors.elevated,
+            borderTopLeftRadius: RADIUS.sheet,
+            borderTopRightRadius: RADIUS.sheet,
+            borderCurve: "continuous",
+            ...raised,
+            paddingHorizontal: SPACING.xl,
+            paddingTop: SPACING.md,
+            paddingBottom: Math.max(insets.bottom, SPACING.lg) + SPACING.md,
+          }}
         >
-          <View className="mb-4 h-1 w-10 self-center rounded-full bg-border-strong" />
+          <View
+            style={{
+              height: 4,
+              width: 40,
+              borderRadius: RADIUS.full,
+              alignSelf: "center",
+              backgroundColor: colors.borderStrong,
+              marginBottom: SPACING.lg,
+            }}
+          />
 
-          <View className="mb-5 flex-row items-center justify-between">
-            <Text className="font-poppins-bold text-lg text-ink">
+          <View
+            style={{
+              marginBottom: 20,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: "Poppins-SemiBold",
+                fontSize: 18,
+                color: colors.ink,
+              }}
+            >
               Filter Sessions
             </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close filters"
               onPress={onClose}
-              className="h-9 w-9 items-center justify-center rounded-full bg-surface-muted"
+              android_ripple={{ color: colors.ripple, borderless: false }}
+              style={{
+                height: 36,
+                width: 36,
+                borderRadius: RADIUS.full,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: colors.surfaceMuted,
+              }}
             >
-              <Ionicons name="close" size={18} color={COLORS.inkSecondary} />
+              <Ionicons name="close" size={18} color={colors.inkSecondary} />
             </Pressable>
           </View>
 
-          <View className="gap-5">
+          <View style={{ gap: SPACING.xl }}>
             <ChipGroup
               label="Session Type"
               options={TYPE_OPTIONS}
@@ -86,11 +134,11 @@ export function SessionFilterSheet({
             />
           </View>
 
-          <View className="mt-7 flex-row gap-3">
-            <View className="flex-1">
+          <View style={{ marginTop: 28, flexDirection: "row", gap: 12 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <AppButton label="Reset" variant="outline" onPress={onReset} />
             </View>
-            <View className="flex-1">
+            <View style={{ flex: 1, minWidth: 0 }}>
               <AppButton label="Apply Filters" onPress={onClose} />
             </View>
           </View>

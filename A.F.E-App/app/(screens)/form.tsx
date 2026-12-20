@@ -4,7 +4,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,17 +11,23 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
 import { ScreenContainer } from "@/src/components/layout/ScreenContainer";
 import { SectionHeader } from "@/src/components/layout/SectionHeader";
 import { AppButton } from "@/src/components/ui/AppButton";
 import { AppCard } from "@/src/components/ui/AppCard";
 import { AppInput } from "@/src/components/ui/AppInput";
 import { Badge } from "@/src/components/ui/Badge";
-import { COLORS } from "@/src/config/theme";
+import { BREAKPOINTS, RADIUS, SPACING } from "@/src/config/theme";
 import {
   InsuranceEditorModal,
   InvestmentEditorModal,
+  mapInsuranceRows,
+  mapInvestmentRows,
+  PortfolioListSection,
 } from "@/src/features/sessions/PortfolioEditors";
+import { useTheme } from "@/src/hooks/use-theme";
 import { useLazyGetCouponByCodeQuery } from "@/src/store/endpoints/coupon.api";
 import {
   useGetRegisteredSessionsQuery,
@@ -40,9 +45,12 @@ import {
   parsePrice,
 } from "@/src/utils/format";
 import { toast } from "@/src/utils/toast";
+import { success as hapticSuccess, tap } from "@/src/utils/haptics";
 import { REGEX } from "@/src/utils/validation";
 
 export default function SessionRegistrationFormScreen() {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const sessionId = Array.isArray(id) ? id[0] : (id ?? "");
 
@@ -71,8 +79,12 @@ export default function SessionRegistrationFormScreen() {
   const [netWorthOverride, setNetWorth] = useState<string | null>(null);
   const [aadharOverride, setAadharCard] = useState<string | null>(null);
   const [panOverride, setPanCard] = useState<string | null>(null);
-  const [insurancesOverride, setInsurancesOverride] = useState<Insurance[] | null>(null);
-  const [investmentsOverride, setInvestmentsOverride] = useState<Investment[] | null>(null);
+  const [insurancesOverride, setInsurancesOverride] = useState<
+    Insurance[] | null
+  >(null);
+  const [investmentsOverride, setInvestmentsOverride] = useState<
+    Investment[] | null
+  >(null);
 
   const selectedDate =
     selectedDateOverride ??
@@ -81,7 +93,8 @@ export default function SessionRegistrationFormScreen() {
     "";
   const phone = phoneOverride ?? userDetails?.phone ?? "";
   const income =
-    incomeOverride ?? (userDetails?.income != null ? String(userDetails.income) : "0");
+    incomeOverride ??
+    (userDetails?.income != null ? String(userDetails.income) : "0");
   const netWorth =
     netWorthOverride ??
     (userDetails?.netWorth != null ? String(userDetails.netWorth) : "0");
@@ -97,10 +110,14 @@ export default function SessionRegistrationFormScreen() {
   );
 
   const setInsurances = (updater: (prev: Insurance[]) => Insurance[]) => {
-    setInsurancesOverride((prev) => updater(prev ?? userDetails?.insurances ?? []));
+    setInsurancesOverride((prev) =>
+      updater(prev ?? userDetails?.insurances ?? [])
+    );
   };
   const setInvestments = (updater: (prev: Investment[]) => Investment[]) => {
-    setInvestmentsOverride((prev) => updater(prev ?? userDetails?.investments ?? []));
+    setInvestmentsOverride((prev) =>
+      updater(prev ?? userDetails?.investments ?? [])
+    );
   };
 
   const [couponCode, setCouponCode] = useState("");
@@ -111,14 +128,18 @@ export default function SessionRegistrationFormScreen() {
   } | null>(null);
 
   const [insuranceModalOpen, setInsuranceModalOpen] = useState(false);
-  const [editingInsuranceIdx, setEditingInsuranceIdx] = useState<number | null>(null);
+  const [editingInsuranceIdx, setEditingInsuranceIdx] = useState<number | null>(
+    null
+  );
   const [draftInsurance, setDraftInsurance] = useState<Insurance>({
     type: "",
     companyName: "",
   });
 
   const [investmentModalOpen, setInvestmentModalOpen] = useState(false);
-  const [editingInvestmentIdx, setEditingInvestmentIdx] = useState<number | null>(null);
+  const [editingInvestmentIdx, setEditingInvestmentIdx] = useState<
+    number | null
+  >(null);
   const [draftInvestment, setDraftInvestment] = useState<Investment>({
     investmentType: "",
     amount: 0,
@@ -127,11 +148,15 @@ export default function SessionRegistrationFormScreen() {
   const basePrice = useMemo(() => parsePrice(session?.price), [session?.price]);
   const finalPrice = useMemo(() => {
     if (!appliedCoupon || basePrice <= 0) return basePrice;
-    return Number((basePrice - (basePrice * appliedCoupon.discount) / 100).toFixed(2));
+    return Number(
+      (basePrice - (basePrice * appliedCoupon.discount) / 100).toFixed(2)
+    );
   }, [appliedCoupon, basePrice]);
 
   const isSameDate =
-    isReschedule && Boolean(selectedDate) && selectedDate === existingRegistration?.selectedDate;
+    isReschedule &&
+    Boolean(selectedDate) &&
+    selectedDate === existingRegistration?.selectedDate;
 
   const handleApplyCoupon = async () => {
     const code = couponCode.trim().toUpperCase();
@@ -158,9 +183,13 @@ export default function SessionRegistrationFormScreen() {
         discount: coupon.discount,
       });
       toast.success("Coupon applied", `${coupon.discount}% discount applied.`);
+      hapticSuccess();
     } catch (err) {
       setAppliedCoupon(null);
-      toast.error("Invalid coupon", getApiErrorMessage(err, "Coupon code not found."));
+      toast.error(
+        "Invalid coupon",
+        getApiErrorMessage(err, "Coupon code not found.")
+      );
     }
   };
 
@@ -218,7 +247,10 @@ export default function SessionRegistrationFormScreen() {
     const numericNetWorth = Number.parseFloat(netWorth || "0");
 
     if (!selectedDate) {
-      toast.error("Select a slot", "Please choose one of the available session dates.");
+      toast.error(
+        "Select a slot",
+        "Please choose one of the available session dates."
+      );
       return;
     }
     if (!REGEX.phone.test(cleanPhone)) {
@@ -238,7 +270,10 @@ export default function SessionRegistrationFormScreen() {
       return;
     }
     if (cleanPan && !REGEX.pan.test(cleanPan)) {
-      toast.error("Invalid PAN", "Leave blank or enter a valid 10-character PAN.");
+      toast.error(
+        "Invalid PAN",
+        "Leave blank or enter a valid 10-character PAN."
+      );
       return;
     }
 
@@ -251,7 +286,10 @@ export default function SessionRegistrationFormScreen() {
           netWorth: numericNetWorth,
           aadharCard: cleanAadhar || null,
           panCard: cleanPan || null,
-          insurances: insurances.map(({ type, companyName }) => ({ type, companyName })),
+          insurances: insurances.map(({ type, companyName }) => ({
+            type,
+            companyName,
+          })),
           investments: investments.map(({ investmentType, amount }) => ({
             investmentType,
             amount,
@@ -276,10 +314,22 @@ export default function SessionRegistrationFormScreen() {
   if (loadingSession && !session) {
     return (
       <ScreenContainer>
-        <SectionHeader title="Session Registration" onBack={() => router.back()} />
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text className="mt-3 font-poppins-regular text-sm text-ink-muted">
+        <SectionHeader
+          title="Session Registration"
+          onBack={() => router.back()}
+        />
+        <View
+          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+        >
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text
+            style={{
+              marginTop: SPACING.md,
+              fontFamily: "Poppins-Regular",
+              fontSize: 13.5,
+              color: colors.inkMuted,
+            }}
+          >
             Loading workshop details...
           </Text>
         </View>
@@ -288,7 +338,7 @@ export default function SessionRegistrationFormScreen() {
   }
 
   return (
-    <ScreenContainer>
+    <ScreenContainer edges={["top"]}>
       <SectionHeader
         title={isReschedule ? "Reschedule Slot" : "Session Registration"}
         subtitle={session?.title}
@@ -297,25 +347,46 @@ export default function SessionRegistrationFormScreen() {
 
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="flex-1"
+        style={{ flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={{ paddingBottom: 40 }}
+          contentContainerStyle={{
+            paddingBottom: SPACING["3xl"],
+            width: "100%",
+            maxWidth: BREAKPOINTS.maxForm,
+            alignSelf: "center",
+          }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {session?.thumbnail ? (
             <Image
               source={{ uri: session.thumbnail }}
-              style={{ width: "100%", height: 185 }}
+              style={{
+                width: "100%",
+                aspectRatio: 16 / 9,
+                backgroundColor: colors.border,
+              }}
               contentFit="cover"
             />
           ) : null}
 
-          <View className="px-5 pt-4 gap-4">
+          <View
+            style={{
+              paddingHorizontal: SPACING.lg,
+              paddingTop: SPACING.lg,
+              gap: SPACING.lg,
+            }}
+          >
             {/* Session Summary */}
             <AppCard>
-              <View className="flex-row gap-2 mb-2">
+              <View
+                style={{
+                  flexDirection: "row",
+                  gap: SPACING.sm,
+                  marginBottom: SPACING.sm,
+                }}
+              >
                 <Badge
                   label={session?.sessionType === "DDFPL" ? "DDFPL" : "Standard"}
                   tone={session?.sessionType === "DDFPL" ? "warning" : "indigo"}
@@ -327,82 +398,144 @@ export default function SessionRegistrationFormScreen() {
                   />
                 ) : null}
               </View>
-              <Text className="font-poppins-bold text-lg text-ink">
+              <Text
+                style={{
+                  fontFamily: "Poppins-Bold",
+                  fontSize: 18,
+                  lineHeight: 24,
+                  color: colors.ink,
+                }}
+              >
                 {session?.title}
               </Text>
-              <Text className="mt-1 font-poppins-regular text-xs text-ink-muted leading-5">
+              <Text
+                style={{
+                  marginTop: 6,
+                  fontFamily: "Poppins-Regular",
+                  fontSize: 13,
+                  lineHeight: 20,
+                  color: colors.inkMuted,
+                }}
+              >
                 {session?.description}
               </Text>
 
               {session?.sessionType === "DDFPL" ? (
-                <View className="mt-3 flex-row items-start gap-2 rounded-xl border border-warning-border bg-warning-soft p-3">
-                  <Ionicons name="information-circle-outline" size={18} color={COLORS.warningInk} />
-                  <Text className="flex-1 font-poppins-regular text-xs text-warning-ink leading-4">
-                    DDFPL eligibility requires completing a prior Standard (NORMAL) workshop with Paid status.
+                <View
+                  style={{
+                    marginTop: SPACING.md,
+                    flexDirection: "row",
+                    alignItems: "flex-start",
+                    gap: SPACING.sm,
+                    borderRadius: RADIUS.md,
+                    borderCurve: "continuous",
+                    borderWidth: 1,
+                    borderColor: colors.warningBorder,
+                    backgroundColor: colors.warningSoft,
+                    padding: SPACING.md,
+                  }}
+                >
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={18}
+                    color={colors.warningInk}
+                  />
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontFamily: "Poppins-Regular",
+                      fontSize: 12,
+                      lineHeight: 17,
+                      color: colors.warningInk,
+                    }}
+                  >
+                    DDFPL eligibility requires completing a prior Standard
+                    (NORMAL) workshop with Paid status.
                   </Text>
                 </View>
               ) : null}
-
-              <View className="mt-3.5 flex-row items-center justify-between border-t border-border pt-3">
-                <Text className="font-poppins-medium text-xs text-ink-muted">
-                  Registration Fee
-                </Text>
-                <View className="items-end">
-                  {appliedCoupon && basePrice > 0 ? (
-                    <Text
-                      className="font-poppins-regular text-xs text-ink-subtle line-through"
-                      style={{ fontVariant: ["tabular-nums"] }}
-                    >
-                      {formatExactCurrency(basePrice)}
-                    </Text>
-                  ) : null}
-                  <Text
-                    className="font-poppins-bold text-xl text-primary"
-                    style={{ fontVariant: ["tabular-nums"] }}
-                  >
-                    {formatCurrency(finalPrice)}
-                  </Text>
-                </View>
-              </View>
             </AppCard>
 
             {/* Date Slots */}
             <AppCard>
-              <Text className="mb-3 font-poppins-bold text-sm text-ink">
+              <Text
+                style={{
+                  marginBottom: SPACING.sm,
+                  fontFamily: "Poppins-SemiBold",
+                  fontSize: 14,
+                  color: colors.ink,
+                }}
+              >
                 Select Date & Time
               </Text>
-              <View className="gap-2.5">
-                {(session?.dateTimes ?? []).map((slot) => {
+              <View>
+                {(session?.dateTimes ?? []).map((slot, idx) => {
                   const selected = selectedDate === slot;
                   return (
                     <Pressable
                       key={slot}
                       accessibilityRole="radio"
                       accessibilityState={{ selected }}
-                      onPress={() => setSelectedDate(slot)}
-                      className={`flex-row items-center justify-between rounded-xl border px-3.5 py-3 ${
-                        selected
-                          ? "border-primary bg-primary-soft"
-                          : "border-border bg-surface"
-                      }`}
+                      onPress={() => {
+                        tap();
+                        setSelectedDate(slot);
+                      }}
+                      android_ripple={{ color: colors.ripple, borderless: false }}
+                      style={{
+                        minHeight: 48,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: SPACING.sm,
+                        paddingVertical: 12,
+                        paddingHorizontal: 10,
+                        marginHorizontal: -10,
+                        borderRadius: RADIUS.md - 2,
+                        borderCurve: "continuous",
+                        borderTopWidth:
+                          idx === 0 || selected ? 0 : 1,
+                        borderTopColor: colors.separator,
+                        backgroundColor: selected
+                          ? colors.primarySoft
+                          : "transparent",
+                      }}
                     >
-                      <View className="flex-row items-center gap-2.5">
+                      <View
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 10,
+                        }}
+                      >
                         <Ionicons
-                          name={selected ? "radio-button-on" : "radio-button-off"}
-                          size={18}
-                          color={selected ? COLORS.primary : COLORS.inkSubtle}
+                          name={
+                            selected ? "radio-button-on" : "radio-button-off"
+                          }
+                          size={19}
+                          color={selected ? colors.primary : colors.inkSubtle}
                         />
                         <Text
-                          className={`font-poppins-medium text-xs ${
-                            selected ? "text-primary" : "text-ink-secondary"
-                          }`}
-                          style={{ fontVariant: ["tabular-nums"] }}
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            fontFamily: selected
+                              ? "Poppins-SemiBold"
+                              : "Poppins-Medium",
+                            fontSize: 12.5,
+                            color: selected
+                              ? colors.primary
+                              : colors.inkSecondary,
+                            fontVariant: ["tabular-nums"],
+                          }}
+                          numberOfLines={1}
                         >
                           {formatDateTime(slot)}
                         </Text>
                       </View>
                       {existingRegistration?.selectedDate === slot ? (
-                        <Badge label="Current" tone="info" />
+                        <Badge label="Current" tone="info" size="sm" />
                       ) : null}
                     </Pressable>
                   );
@@ -413,11 +546,24 @@ export default function SessionRegistrationFormScreen() {
             {/* Coupon (only for new registrations on paid workshops) */}
             {!isReschedule && basePrice > 0 ? (
               <AppCard>
-                <Text className="mb-2.5 font-poppins-bold text-sm text-ink">
+                <Text
+                  style={{
+                    marginBottom: 10,
+                    fontFamily: "Poppins-SemiBold",
+                    fontSize: 14,
+                    color: colors.ink,
+                  }}
+                >
                   Promo Code
                 </Text>
-                <View className="flex-row items-start gap-2.5">
-                  <View className="flex-1">
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <AppInput
                       placeholder="Enter coupon code"
                       autoCapitalize="characters"
@@ -428,27 +574,68 @@ export default function SessionRegistrationFormScreen() {
                   </View>
                   <AppButton
                     label="Apply"
+                    size="md"
                     variant="secondary"
                     loading={checkingCoupon}
                     onPress={handleApplyCoupon}
                   />
                 </View>
                 {appliedCoupon ? (
-                  <View className="mt-2.5 flex-row items-center justify-between rounded-xl bg-success-soft border border-success-border px-3 py-2">
-                    <Text className="font-poppins-medium text-xs text-success-ink">
-                      {appliedCoupon.code} applied ({appliedCoupon.discount}% off)
+                  <Animated.View
+                    entering={FadeInDown.duration(200).reduceMotion(
+                      ReduceMotion.System
+                    )}
+                    style={{
+                      marginTop: 10,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      borderRadius: RADIUS.md,
+                      borderCurve: "continuous",
+                      backgroundColor: colors.successSoft,
+                      borderWidth: 1,
+                      borderColor: colors.successBorder,
+                      paddingHorizontal: SPACING.md,
+                      paddingVertical: SPACING.sm,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: "Poppins-Medium",
+                        fontSize: 12,
+                        color: colors.successInk,
+                      }}
+                    >
+                      {appliedCoupon.code} applied ({appliedCoupon.discount}%
+                      off)
                     </Text>
-                    <Pressable onPress={() => setAppliedCoupon(null)} hitSlop={8}>
-                      <Ionicons name="close-circle" size={18} color={COLORS.successInk} />
+                    <Pressable
+                      onPress={() => {
+                        tap();
+                        setAppliedCoupon(null);
+                      }}
+                      hitSlop={8}
+                    >
+                      <Ionicons
+                        name="close-circle"
+                        size={18}
+                        color={colors.successInk}
+                      />
                     </Pressable>
-                  </View>
+                  </Animated.View>
                 ) : null}
               </AppCard>
             ) : null}
 
             {/* Attendee Info */}
-            <AppCard className="gap-3.5">
-              <Text className="font-poppins-bold text-sm text-ink">
+            <AppCard style={{ gap: SPACING.lg }}>
+              <Text
+                style={{
+                  fontFamily: "Poppins-SemiBold",
+                  fontSize: 14,
+                  color: colors.ink,
+                }}
+              >
                 Participant Details
               </Text>
               <AppInput
@@ -460,19 +647,19 @@ export default function SessionRegistrationFormScreen() {
                 onChangeText={setPhone}
                 leftIcon="call-outline"
               />
-              <View className="flex-row gap-3">
-                <View className="flex-1">
+              <View style={{ flexDirection: "row", gap: SPACING.md }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <AppInput
-                    label="Annual Income (₹)"
+                    label="Annual Income (â‚¹)"
                     placeholder="0"
                     keyboardType="numeric"
                     value={income}
                     onChangeText={setIncome}
                   />
                 </View>
-                <View className="flex-1">
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <AppInput
-                    label="Net Worth (₹)"
+                    label="Net Worth (â‚¹)"
                     placeholder="0"
                     keyboardType="numeric"
                     value={netWorth}
@@ -503,160 +690,127 @@ export default function SessionRegistrationFormScreen() {
             </AppCard>
 
             {/* Insurances */}
-            <AppCard>
-              <View className="mb-3 flex-row items-center justify-between">
-                <Text className="font-poppins-bold text-sm text-ink">
-                  Insurances ({insurances.length})
-                </Text>
-                <AppButton
-                  label="Add"
-                  size="sm"
-                  variant="secondary"
-                  leftIcon={<Ionicons name="add" size={16} color={COLORS.primary} />}
-                  onPress={() => {
-                    setDraftInsurance({ type: "", companyName: "" });
-                    setEditingInsuranceIdx(null);
-                    setInsuranceModalOpen(true);
-                  }}
-                />
-              </View>
-              {insurances.length === 0 ? (
-                <Text className="font-poppins-regular text-xs text-ink-muted">
-                  Optional — add existing policies for tailored workshop guidance.
-                </Text>
-              ) : (
-                <View className="gap-2">
-                  {insurances.map((item, idx) => (
-                    <View
-                      key={`${item.type}-${idx}`}
-                      className="flex-row items-center justify-between rounded-xl border border-border bg-canvas px-3.5 py-2.5"
-                    >
-                      <View className="flex-1 pr-2">
-                        <Text className="font-poppins-bold text-xs text-ink">
-                          {item.type}
-                        </Text>
-                        <Text className="font-poppins-regular text-xs text-ink-muted">
-                          {item.companyName}
-                        </Text>
-                      </View>
-                      <View className="flex-row gap-2">
-                        <Pressable
-                          onPress={() => {
-                            setDraftInsurance(item);
-                            setEditingInsuranceIdx(idx);
-                            setInsuranceModalOpen(true);
-                          }}
-                          hitSlop={6}
-                        >
-                          <Ionicons name="create-outline" size={18} color={COLORS.primary} />
-                        </Pressable>
-                        <Pressable
-                          onPress={() =>
-                            Alert.alert("Remove insurance?", "Delete this entry?", [
-                              { text: "Cancel", style: "cancel" },
-                              {
-                                text: "Remove",
-                                style: "destructive",
-                                onPress: () =>
-                                  setInsurances((prev) => prev.filter((_, i) => i !== idx)),
-                              },
-                            ])
-                          }
-                          hitSlop={6}
-                        >
-                          <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
-                        </Pressable>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </AppCard>
+            <PortfolioListSection
+              title="Insurances"
+              emptyText="Optional â€” add existing policies for tailored workshop guidance."
+              removeTitle="Remove insurance?"
+              rows={mapInsuranceRows(insurances)}
+              onAdd={() => {
+                setDraftInsurance({ type: "", companyName: "" });
+                setEditingInsuranceIdx(null);
+                setInsuranceModalOpen(true);
+              }}
+              onEdit={(idx) => {
+                setDraftInsurance(insurances[idx]);
+                setEditingInsuranceIdx(idx);
+                setInsuranceModalOpen(true);
+              }}
+              onRemove={(idx) =>
+                setInsurances((prev) => prev.filter((_, i) => i !== idx))
+              }
+            />
 
             {/* Investments */}
-            <AppCard>
-              <View className="mb-3 flex-row items-center justify-between">
-                <Text className="font-poppins-bold text-sm text-ink">
-                  Investments ({investments.length})
-                </Text>
-                <AppButton
-                  label="Add"
-                  size="sm"
-                  variant="secondary"
-                  leftIcon={<Ionicons name="add" size={16} color={COLORS.primary} />}
-                  onPress={() => {
-                    setDraftInvestment({ investmentType: "", amount: 0 });
-                    setEditingInvestmentIdx(null);
-                    setInvestmentModalOpen(true);
-                  }}
-                />
-              </View>
-              {investments.length === 0 ? (
-                <Text className="font-poppins-regular text-xs text-ink-muted">
-                  Optional — add current investments to personalize your session.
-                </Text>
-              ) : (
-                <View className="gap-2">
-                  {investments.map((item, idx) => (
-                    <View
-                      key={`${item.investmentType}-${idx}`}
-                      className="flex-row items-center justify-between rounded-xl border border-border bg-canvas px-3.5 py-2.5"
-                    >
-                      <View className="flex-1 pr-2">
-                        <Text className="font-poppins-bold text-xs text-ink">
-                          {item.investmentType}
-                        </Text>
-                        <Text
-                          className="font-poppins-medium text-xs text-primary"
-                          style={{ fontVariant: ["tabular-nums"] }}
-                        >
-                          {formatExactCurrency(item.amount)}
-                        </Text>
-                      </View>
-                      <View className="flex-row gap-2">
-                        <Pressable
-                          onPress={() => {
-                            setDraftInvestment(item);
-                            setEditingInvestmentIdx(idx);
-                            setInvestmentModalOpen(true);
-                          }}
-                          hitSlop={6}
-                        >
-                          <Ionicons name="create-outline" size={18} color={COLORS.primary} />
-                        </Pressable>
-                        <Pressable
-                          onPress={() =>
-                            Alert.alert("Remove investment?", "Delete this entry?", [
-                              { text: "Cancel", style: "cancel" },
-                              {
-                                text: "Remove",
-                                style: "destructive",
-                                onPress: () =>
-                                  setInvestments((prev) => prev.filter((_, i) => i !== idx)),
-                              },
-                            ])
-                          }
-                          hitSlop={6}
-                        >
-                          <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
-                        </Pressable>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </AppCard>
+            <PortfolioListSection
+              title="Investments"
+              emptyText="Optional â€” add current investments to personalize your session."
+              removeTitle="Remove investment?"
+              rows={mapInvestmentRows(investments)}
+              onAdd={() => {
+                setDraftInvestment({ investmentType: "", amount: 0 });
+                setEditingInvestmentIdx(null);
+                setInvestmentModalOpen(true);
+              }}
+              onEdit={(idx) => {
+                setDraftInvestment(investments[idx]);
+                setEditingInvestmentIdx(idx);
+                setInvestmentModalOpen(true);
+              }}
+              onRemove={(idx) =>
+                setInvestments((prev) => prev.filter((_, i) => i !== idx))
+              }
+            />
+          </View>
+        </ScrollView>
 
-            <View className="pt-1">
+        {/* Sticky bottom checkout bar */}
+        <View
+          style={{
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            backgroundColor: colors.surface,
+            paddingTop: SPACING.md,
+            paddingBottom: Math.max(insets.bottom, SPACING.md),
+            paddingHorizontal: SPACING.lg,
+          }}
+        >
+          <View
+            style={{
+              width: "100%",
+              maxWidth: BREAKPOINTS.maxForm,
+              alignSelf: "center",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: SPACING.lg,
+            }}
+          >
+            <View style={{ minWidth: 0 }}>
+              <Text
+                style={{
+                  fontFamily: "Poppins-Regular",
+                  fontSize: 11,
+                  color: colors.inkMuted,
+                  includeFontPadding: false,
+                }}
+              >
+                {isReschedule ? "Reschedule Fee" : "Total Fee"}
+              </Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "baseline",
+                  gap: 6,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "Poppins-Bold",
+                    fontSize: 20,
+                    color: colors.primary,
+                    fontVariant: ["tabular-nums"],
+                    includeFontPadding: false,
+                  }}
+                >
+                  {formatCurrency(finalPrice)}
+                </Text>
+                {appliedCoupon && basePrice > 0 ? (
+                  <Text
+                    style={{
+                      fontFamily: "Poppins-Regular",
+                      fontSize: 12,
+                      color: colors.inkSubtle,
+                      textDecorationLine: "line-through",
+                      fontVariant: ["tabular-nums"],
+                      includeFontPadding: false,
+                    }}
+                  >
+                    {formatExactCurrency(basePrice)}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+
+            <View style={{ flex: 1, maxWidth: 240 }}>
               <AppButton
                 label={
                   isSameDate
-                    ? "Already Booked for This Slot"
+                    ? "Already Booked"
                     : isReschedule
                       ? "Confirm Reschedule"
-                      : "Complete Registration"
+                      : "Confirm Booking"
                 }
-                size="lg"
+                size="md"
                 fullWidth
                 loading={isSubmitting}
                 disabled={isSameDate}
@@ -664,7 +818,7 @@ export default function SessionRegistrationFormScreen() {
               />
             </View>
           </View>
-        </ScrollView>
+        </View>
       </KeyboardAvoidingView>
 
       <InsuranceEditorModal

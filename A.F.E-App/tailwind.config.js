@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: "class",
   content: [
     "./app/**/*.{js,jsx,ts,tsx}",
     "./src/**/*.{js,jsx,ts,tsx}",
@@ -10,22 +11,23 @@ module.exports = {
       fontFamily: {
         "poppins-regular": ["Poppins-Regular"],
         "poppins-medium": ["Poppins-Medium"],
+        "poppins-semibold": ["Poppins-SemiBold"],
         "poppins-bold": ["Poppins-Bold"],
         "poppins-extrabold": ["Poppins-ExtraBold"],
       },
       colors: {
         // 60% Neutral Canvas
-        canvas: "#F8FAFC",
+        canvas: "#F1F5F9",
         surface: "#FFFFFF",
-        "surface-muted": "#F1F5F9",
+        "surface-muted": "#F8FAFC",
         border: "#E2E8F0",
         "border-strong": "#CBD5E1",
 
-        // 30% Slate Typography & Indigo Soft Surfaces
+        // 30% Slate Typography & Indigo Soft Surfaces (AA+ contrast)
         ink: "#0F172A",
         "ink-secondary": "#334155",
-        "ink-muted": "#64748B",
-        "ink-subtle": "#94A3B8",
+        "ink-muted": "#475569",
+        "ink-subtle": "#64748B",
         "indigo-soft": "#EEF2FF",
         "indigo-border": "#C7D2FE",
 

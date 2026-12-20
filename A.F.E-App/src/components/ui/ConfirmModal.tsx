@@ -1,5 +1,14 @@
 import React from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
+import { RADIUS, SPACING } from "@/src/config/theme";
+import { useTheme } from "@/src/hooks/use-theme";
 import { AppButton } from "./AppButton";
 
 interface ConfirmModalProps {
@@ -29,6 +38,8 @@ export function ConfirmModal({
   onCancel,
   children,
 }: ConfirmModalProps) {
+  const { colors, raised } = useTheme();
+
   return (
     <Modal
       visible={visible}
@@ -37,44 +48,81 @@ export function ConfirmModal({
       onRequestClose={onCancel}
       statusBarTranslucent
     >
-      <Pressable
-        onPress={loading ? undefined : onCancel}
-        className="flex-1 items-center justify-center bg-slate-950/50 px-6"
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
       >
         <Pressable
-          onPress={() => {}}
-          className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6"
+          onPress={loading ? undefined : onCancel}
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: colors.scrim,
+            paddingHorizontal: SPACING.xl,
+          }}
         >
-          <Text className="font-poppins-bold text-lg text-ink">{title}</Text>
-          <Text className="mt-2 font-poppins-regular text-sm text-ink-muted leading-5">
-            {description}
-          </Text>
+          <Pressable
+            onPress={() => {}}
+            style={{
+              width: "100%",
+              maxWidth: 384,
+              borderRadius: RADIUS.xl,
+              borderCurve: "continuous",
+              backgroundColor: colors.elevated,
+              ...raised,
+              borderWidth: 1,
+              borderColor: colors.hairline,
+              padding: SPACING["2xl"],
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: "Poppins-SemiBold",
+                fontSize: 18,
+                color: colors.ink,
+              }}
+            >
+              {title}
+            </Text>
+            <Text
+              style={{
+                marginTop: 8,
+                fontFamily: "Poppins-Regular",
+                fontSize: 13.5,
+                lineHeight: 20,
+                color: colors.inkMuted,
+              }}
+            >
+              {description}
+            </Text>
 
-          {children ? <View className="mt-4">{children}</View> : null}
+            {children ? <View style={{ marginTop: 16 }}>{children}</View> : null}
 
-          <View className="mt-6 flex-row gap-3">
-            <View className="flex-1">
-              <AppButton
-                label={cancelLabel}
-                variant="outline"
-                size="md"
-                onPress={onCancel}
-                disabled={loading}
-              />
+            <View style={{ marginTop: 24, flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppButton
+                  label={cancelLabel}
+                  variant="outline"
+                  size="md"
+                  onPress={onCancel}
+                  disabled={loading}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppButton
+                  label={confirmLabel}
+                  variant={destructive ? "danger" : "primary"}
+                  size="md"
+                  loading={loading}
+                  disabled={confirmDisabled}
+                  onPress={onConfirm}
+                />
+              </View>
             </View>
-            <View className="flex-1">
-              <AppButton
-                label={confirmLabel}
-                variant={destructive ? "danger" : "primary"}
-                size="md"
-                loading={loading}
-                disabled={confirmDisabled}
-                onPress={onConfirm}
-              />
-            </View>
-          </View>
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

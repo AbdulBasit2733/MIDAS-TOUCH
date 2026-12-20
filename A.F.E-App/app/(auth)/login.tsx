@@ -11,9 +11,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppButton } from "@/src/components/ui/AppButton";
+import { AppCard } from "@/src/components/ui/AppCard";
 import { AppInput } from "@/src/components/ui/AppInput";
-import { APP_BRAND, ASSETS } from "@/src/config/theme";
+import { APP_BRAND, ASSETS, RADIUS, SPACING } from "@/src/config/theme";
 import { useAppDispatch } from "@/src/hooks/use-redux";
+import { useTheme } from "@/src/hooks/use-theme";
 import { useLoginUserMutation } from "@/src/store/endpoints/auth.api";
 import { setCredentials } from "@/src/store/slices/auth.slice";
 import { getApiErrorMessage } from "@/src/utils/format";
@@ -22,6 +24,7 @@ import { saveToken } from "@/src/utils/token";
 import { REGEX } from "@/src/utils/validation";
 
 export default function LoginScreen() {
+  const { colors, card } = useTheme();
   const dispatch = useAppDispatch();
   const [loginUser, { isLoading }] = useLoginUserMutation();
 
@@ -54,107 +57,194 @@ export default function LoginScreen() {
         toast.error("Sign in failed", res.message || "Unexpected server response");
       }
     } catch (err) {
-      toast.error("Sign in failed", getApiErrorMessage(err, "Invalid email or password"));
+      toast.error(
+        "Sign in failed",
+        getApiErrorMessage(err, "Invalid email or password")
+      );
     }
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="flex-1"
+        style={{ flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 20 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
+            padding: SPACING.lg,
+            paddingVertical: SPACING["2xl"],
+          }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View className="mb-8 items-center">
-            <View className="mb-4 h-16 w-16 overflow-hidden rounded-2xl border border-border bg-surface p-1.5">
-              <Image
-                source={ASSETS.logo}
-                style={{ width: "100%", height: "100%" }}
-                contentFit="contain"
-              />
+          <View
+            style={{
+              width: "100%",
+              maxWidth: 440,
+              alignSelf: "center",
+            }}
+          >
+            <View
+              style={{
+                marginBottom: SPACING["2xl"],
+                alignItems: "center",
+              }}
+            >
+              <View
+                style={{
+                  marginBottom: SPACING.lg,
+                  height: 68,
+                  width: 68,
+                  borderRadius: RADIUS.xl,
+                  borderCurve: "continuous",
+                  overflow: "hidden",
+                  padding: 6,
+                  ...card,
+                }}
+              >
+                <Image
+                  source={ASSETS.logo}
+                  style={{ width: "100%", height: "100%" }}
+                  contentFit="contain"
+                />
+              </View>
+              <Text
+                style={{
+                  fontFamily: "Poppins-Bold",
+                  fontSize: 23,
+                  lineHeight: 29,
+                  letterSpacing: -0.3,
+                  color: colors.ink,
+                  includeFontPadding: false,
+                }}
+              >
+                Sign in to {APP_BRAND.shortName}
+              </Text>
+              <Text
+                style={{
+                  marginTop: SPACING.xs,
+                  textAlign: "center",
+                  fontFamily: "Poppins-Regular",
+                  fontSize: 13,
+                  color: colors.inkMuted,
+                }}
+              >
+                {APP_BRAND.fullName}
+              </Text>
             </View>
-            <Text className="font-poppins-bold text-2xl text-ink tracking-tight">
-              Sign in to {APP_BRAND.shortName}
-            </Text>
-            <Text className="mt-1 text-center font-poppins-regular text-sm text-ink-muted">
-              {APP_BRAND.fullName}
-            </Text>
-          </View>
 
-          <View className="rounded-2xl border border-border bg-surface p-5 gap-4">
-            <AppInput
-              label="Email Address"
-              placeholder="you@example.com"
-              value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+            <AppCard style={{ gap: SPACING.lg, padding: SPACING.xl }}>
+              <AppInput
+                label="Email Address"
+                placeholder="you@example.com"
+                value={email}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                }}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                returnKeyType="next"
+                leftIcon="mail-outline"
+                error={errors.email}
+              />
+
+              <AppInput
+                label="Password"
+                placeholder="Enter your password"
+                value={password}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  if (errors.password) {
+                    setErrors((prev) => ({ ...prev, password: undefined }));
+                  }
+                }}
+                isPassword
+                autoCapitalize="none"
+                returnKeyType="done"
+                onSubmitEditing={handleLogin}
+                leftIcon="lock-closed-outline"
+                error={errors.password}
+              />
+
+              <View style={{ alignItems: "flex-end", marginTop: -SPACING.xs }}>
+                <Link href="/(auth)/forgot_password" asChild>
+                  <Pressable hitSlop={8}>
+                    <Text
+                      style={{
+                        fontFamily: "Poppins-SemiBold",
+                        fontSize: 12,
+                        color: colors.primary,
+                      }}
+                    >
+                      Forgot password?
+                    </Text>
+                  </Pressable>
+                </Link>
+              </View>
+
+              <AppButton
+                label={isLoading ? "Signing in..." : "Sign In"}
+                onPress={handleLogin}
+                loading={isLoading}
+                size="lg"
+                fullWidth
+              />
+            </AppCard>
+
+            <View
+              style={{
+                marginTop: SPACING["2xl"],
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
               }}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              leftIcon="mail-outline"
-              error={errors.email}
-            />
-
-            <AppInput
-              label="Password"
-              placeholder="Enter your password"
-              value={password}
-              onChangeText={(text) => {
-                setPassword(text);
-                if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
-              }}
-              isPassword
-              autoCapitalize="none"
-              leftIcon="lock-closed-outline"
-              error={errors.password}
-            />
-
-            <View className="items-end -mt-1">
-              <Link href="/(auth)/forgot_password" asChild>
+            >
+              <Text
+                style={{
+                  fontFamily: "Poppins-Regular",
+                  fontSize: 13,
+                  color: colors.inkMuted,
+                }}
+              >
+                New to {APP_BRAND.shortName}?
+              </Text>
+              <Link href="/(auth)/register" asChild>
                 <Pressable hitSlop={8}>
-                  <Text className="font-poppins-medium text-xs text-primary">
-                    Forgot password?
+                  <Text
+                    style={{
+                      fontFamily: "Poppins-SemiBold",
+                      fontSize: 13,
+                      color: colors.primary,
+                    }}
+                  >
+                    Create account
                   </Text>
                 </Pressable>
               </Link>
             </View>
 
-            <AppButton
-              label={isLoading ? "Signing in..." : "Sign In"}
-              onPress={handleLogin}
-              loading={isLoading}
-              size="lg"
-              fullWidth
-            />
-          </View>
-
-          <View className="mt-6 flex-row items-center justify-center gap-1.5">
-            <Text className="font-poppins-regular text-sm text-ink-muted">
-              New to {APP_BRAND.shortName}?
-            </Text>
-            <Link href="/(auth)/register" asChild>
-              <Pressable hitSlop={8}>
-                <Text className="font-poppins-bold text-sm text-primary">
-                  Create account
-                </Text>
-              </Pressable>
-            </Link>
-          </View>
-
-          <View className="mt-5 items-center">
-            <Link href="/(auth)/terms_agree" asChild>
-              <Pressable hitSlop={8}>
-                <Text className="font-poppins-regular text-xs text-ink-muted underline">
-                  Terms of Service & Privacy Policy
-                </Text>
-              </Pressable>
-            </Link>
+            <View style={{ marginTop: SPACING.lg, alignItems: "center" }}>
+              <Link href="/(auth)/terms_agree" asChild>
+                <Pressable hitSlop={8}>
+                  <Text
+                    style={{
+                      fontFamily: "Poppins-Regular",
+                      fontSize: 12,
+                      color: colors.inkMuted,
+                      textDecorationLine: "underline",
+                    }}
+                  >
+                    Terms of Service & Privacy Policy
+                  </Text>
+                </Pressable>
+              </Link>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

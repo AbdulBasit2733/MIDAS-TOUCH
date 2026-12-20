@@ -1,14 +1,15 @@
 import { Stack } from "expo-router";
 import React from "react";
-import { COLORS } from "@/src/config/theme";
+import { useTheme } from "@/src/hooks/use-theme";
 
 export default function ScreensLayout() {
+  const { colors } = useTheme();
   return (
     <Stack
       screenOptions={{
         headerShown: false,
         animation: "slide_from_right",
-        contentStyle: { backgroundColor: COLORS.canvas },
+        contentStyle: { backgroundColor: colors.canvas },
       }}
     >
       <Stack.Screen name="index" />

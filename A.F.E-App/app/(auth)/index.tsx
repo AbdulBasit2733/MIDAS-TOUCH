@@ -3,10 +3,12 @@ import { router } from "expo-router";
 import React, { useEffect } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { APP_BRAND, ASSETS, COLORS } from "@/src/config/theme";
+import { APP_BRAND, ASSETS, RADIUS, SPACING } from "@/src/config/theme";
 import { useAppSelector } from "@/src/hooks/use-redux";
+import { useTheme } from "@/src/hooks/use-theme";
 
 export default function WelcomeSplashScreen() {
+  const { colors, raised } = useTheme();
   const { isAuthenticated, isBootstrapping } = useAppSelector(
     (state) => state.auth
   );
@@ -21,31 +23,87 @@ export default function WelcomeSplashScreen() {
   }, [isAuthenticated, isBootstrapping]);
 
   return (
-    <SafeAreaView className="flex-1 items-center justify-between bg-canvas px-8 py-16">
+    <SafeAreaView
+      style={{
+        flex: 1,
+        alignItems: "center",
+        justifyContent: "space-between",
+        backgroundColor: colors.canvas,
+        paddingHorizontal: SPACING["3xl"],
+        paddingVertical: SPACING["4xl"],
+      }}
+    >
       <View />
 
-      <View className="items-center">
-        <View className="mb-6 h-28 w-28 overflow-hidden rounded-3xl border border-border bg-surface p-2">
+      <View style={{ alignItems: "center", maxWidth: 320 }}>
+        <View
+          style={{
+            marginBottom: SPACING["2xl"],
+            height: 104,
+            width: 104,
+            borderRadius: RADIUS.sheet,
+            borderCurve: "continuous",
+            overflow: "hidden",
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+            padding: SPACING.sm,
+            ...raised,
+          }}
+        >
           <Image
             source={ASSETS.logo}
             style={{ width: "100%", height: "100%" }}
             contentFit="contain"
           />
         </View>
-        <Text className="font-poppins-extrabold text-3xl tracking-widest text-primary">
+        <Text
+          style={{
+            fontFamily: "Poppins-ExtraBold",
+            fontSize: 28,
+            letterSpacing: 3,
+            color: colors.primary,
+            includeFontPadding: false,
+          }}
+        >
           {APP_BRAND.shortName}
         </Text>
-        <Text className="mt-2 text-center font-poppins-bold text-lg text-ink">
+        <Text
+          style={{
+            marginTop: SPACING.sm,
+            textAlign: "center",
+            fontFamily: "Poppins-SemiBold",
+            fontSize: 16,
+            lineHeight: 22,
+            color: colors.ink,
+          }}
+        >
           {APP_BRAND.fullName}
         </Text>
-        <Text className="mt-1.5 text-center font-poppins-regular text-sm text-ink-muted">
+        <Text
+          style={{
+            marginTop: SPACING.xs + 2,
+            textAlign: "center",
+            fontFamily: "Poppins-Regular",
+            fontSize: 13,
+            lineHeight: 19,
+            color: colors.inkMuted,
+          }}
+        >
           {APP_BRAND.tagline}
         </Text>
       </View>
 
-      <View className="items-center gap-2.5">
-        <ActivityIndicator size="small" color={COLORS.primary} />
-        <Text className="font-poppins-medium text-xs text-ink-muted">
+      <View style={{ alignItems: "center", gap: 10 }}>
+        <ActivityIndicator size="small" color={colors.primary} />
+        <Text
+          style={{
+            fontFamily: "Poppins-Medium",
+            fontSize: 12,
+            color: colors.inkMuted,
+            includeFontPadding: false,
+          }}
+        >
           Preparing your workspace...
         </Text>
       </View>

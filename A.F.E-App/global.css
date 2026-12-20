@@ -1,3 +1,19 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+input,
+textarea {
+  outline: none;
+  box-shadow: none;
+  box-sizing: border-box;
+}
+
+button:focus-visible,
+[role="button"]:focus-visible,
+[role="radio"]:focus-visible,
+[role="checkbox"]:focus-visible,
+a:focus-visible {
+  outline: 2px solid #4338CA;
+  outline-offset: 2px;
+}

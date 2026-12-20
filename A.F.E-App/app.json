@@ -6,7 +6,7 @@
     "orientation": "default",
     "icon": "./assets/images/adaptive-icon.png",
     "scheme": "afe",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
@@ -77,6 +77,7 @@
           "fonts": [
             "./assets/fonts/Poppins-Regular.ttf",
             "./assets/fonts/Poppins-Medium.ttf",
+            "./assets/fonts/Poppins-SemiBold.ttf",
             "./assets/fonts/Poppins-Bold.ttf",
             "./assets/fonts/Poppins-ExtraBold.ttf"
           ]

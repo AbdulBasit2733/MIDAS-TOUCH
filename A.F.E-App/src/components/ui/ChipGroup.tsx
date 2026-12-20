@@ -1,6 +1,8 @@
 import * as Haptics from "expo-haptics";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { RADIUS, SPACING } from "@/src/config/theme";
+import { useTheme } from "@/src/hooks/use-theme";
 
 export interface ChipOption<T extends string> {
   label: string;
@@ -14,6 +16,7 @@ interface ChipGroupProps<T extends string> {
   onChange: (value: T) => void;
   scrollable?: boolean;
   equalWidth?: boolean;
+  compact?: boolean;
   error?: string;
 }
 
@@ -24,8 +27,11 @@ export function ChipGroup<T extends string>({
   onChange,
   scrollable = false,
   equalWidth = false,
+  compact = false,
   error,
 }: ChipGroupProps<T>) {
+  const { colors } = useTheme();
+
   const renderChips = () =>
     options.map((option) => {
       const selected = value === option.value;
@@ -39,18 +45,31 @@ export function ChipGroup<T extends string>({
             Haptics.selectionAsync().catch(() => {});
             onChange(option.value);
           }}
-          className={`min-h-[40px] items-center justify-center rounded-xl border px-3.5 py-2 ${
-            equalWidth ? "flex-1" : ""
-          } ${
-            selected
-              ? "bg-primary border-primary"
-              : "bg-surface border-border"
-          }`}
+          android_ripple={{
+            color: selected ? colors.rippleOnPrimary : colors.ripple,
+            borderless: false,
+          }}
+          style={{
+            flex: equalWidth ? 1 : undefined,
+            minHeight: compact ? 36 : 42,
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: compact ? RADIUS.full : RADIUS.md,
+            borderWidth: 1,
+            paddingHorizontal: 14,
+            paddingVertical: compact ? 6 : 8,
+            backgroundColor: selected ? colors.primary : colors.surface,
+            borderColor: selected ? colors.primary : colors.border,
+          }}
         >
           <Text
-            className={`font-poppins-medium text-xs ${
-              selected ? "text-white" : "text-ink-secondary"
-            }`}
+            style={{
+              fontFamily: selected ? "Poppins-SemiBold" : "Poppins-Medium",
+              fontSize: 12,
+              lineHeight: 16,
+              color: selected ? colors.onPrimary : colors.inkSecondary,
+              includeFontPadding: false,
+            }}
             numberOfLines={1}
           >
             {option.label}
@@ -60,9 +79,16 @@ export function ChipGroup<T extends string>({
     });
 
   return (
-    <View className="gap-1.5">
+    <View style={{ gap: 6 }}>
       {label ? (
-        <Text className="text-xs font-poppins-medium text-ink-secondary tracking-wide">
+        <Text
+          style={{
+            fontFamily: "Poppins-Medium",
+            fontSize: 12,
+            color: colors.inkSecondary,
+            includeFontPadding: false,
+          }}
+        >
           {label}
         </Text>
       ) : null}
@@ -71,16 +97,26 @@ export function ChipGroup<T extends string>({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8 }}
+          contentContainerStyle={{ gap: SPACING.sm }}
         >
           {renderChips()}
         </ScrollView>
       ) : (
-        <View className="flex-row flex-wrap gap-2">{renderChips()}</View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm }}>
+          {renderChips()}
+        </View>
       )}
 
       {error ? (
-        <Text className="text-xs font-poppins-regular text-danger">{error}</Text>
+        <Text
+          style={{
+            fontFamily: "Poppins-Regular",
+            fontSize: 12,
+            color: colors.danger,
+          }}
+        >
+          {error}
+        </Text>
       ) : null}
     </View>
   );

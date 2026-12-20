@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import YoutubePlayer from "react-native-youtube-iframe";
-import { COLORS } from "@/src/config/theme";
+import { useTheme } from "@/src/hooks/use-theme";
 
 interface YouTubePlayerViewProps {
   videoId: string;
@@ -10,6 +10,7 @@ interface YouTubePlayerViewProps {
 
 /** Isolated YouTube player component — zero conditional hooks. */
 export function YouTubePlayerView({ videoId, height }: YouTubePlayerViewProps) {
+  const { colors } = useTheme();
   const [ready, setReady] = useState(false);
 
   const onReady = useCallback(() => {
@@ -17,10 +18,22 @@ export function YouTubePlayerView({ videoId, height }: YouTubePlayerViewProps) {
   }, []);
 
   return (
-    <View style={{ width: "100%", height, backgroundColor: "#0F172A" }}>
+    <View style={{ width: "100%", height, backgroundColor: colors.mediaBg }}>
       {!ready ? (
-        <View className="absolute inset-0 z-10 items-center justify-center bg-slate-950">
-          <ActivityIndicator size="large" color={COLORS.primaryLight} />
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            zIndex: 10,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: colors.mediaBg,
+          }}
+        >
+          <ActivityIndicator size="large" color={colors.primaryLight} />
         </View>
       ) : null}
       <YoutubePlayer

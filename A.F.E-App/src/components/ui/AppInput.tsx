@@ -1,13 +1,18 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
+  Platform,
   Pressable,
+  StyleSheet,
   Text,
   TextInput,
   View,
   type TextInputProps,
+  type TextStyle,
+  type ViewStyle,
 } from "react-native";
-import { COLORS } from "@/src/config/theme";
+import { COLORS, RADIUS, type ThemeColors } from "@/src/config/theme";
+import { useTheme } from "@/src/hooks/use-theme";
 
 interface AppInputProps extends TextInputProps {
   label?: string;
@@ -19,6 +24,76 @@ interface AppInputProps extends TextInputProps {
   containerClassName?: string;
 }
 
+export const INPUT_HEIGHT = 48;
+
+export const sharedInputBoxStyle = StyleSheet.create({
+  base: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: RADIUS.md,
+    borderCurve: "continuous",
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    minWidth: 0,
+    width: "100%",
+  },
+  singleLine: {
+    height: INPUT_HEIGHT,
+  },
+  multiline: {
+    minHeight: 92,
+    paddingVertical: 12,
+    alignItems: "flex-start",
+  },
+  text: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: "Poppins-Regular",
+    fontSize: 14,
+    paddingVertical: 0,
+    marginVertical: 0,
+    includeFontPadding: false,
+  },
+});
+
+export function getInputSurfaceStyle({
+  focused = false,
+  hasError = false,
+  editable = true,
+  palette = COLORS,
+}: {
+  focused?: boolean;
+  hasError?: boolean;
+  editable?: boolean;
+  palette?: ThemeColors;
+}): ViewStyle {
+  if (hasError) {
+    return {
+      borderColor: palette.danger,
+      backgroundColor: palette.dangerSoft,
+    };
+  }
+  if (!editable) {
+    return {
+      borderColor: palette.border,
+      backgroundColor: palette.surfaceMuted,
+    };
+  }
+  if (focused) {
+    return {
+      borderColor: palette.primary,
+      backgroundColor: palette.surface,
+      ...(Platform.OS === "web"
+        ? ({ boxShadow: `0 0 0 3px ${palette.primarySoft}` } as ViewStyle)
+        : null),
+    };
+  }
+  return {
+    borderColor: palette.border,
+    backgroundColor: palette.surface,
+  };
+}
+
 export function AppInput({
   label,
   helperText,
@@ -28,49 +103,65 @@ export function AppInput({
   rightSlot,
   containerClassName = "",
   editable = true,
+  multiline = false,
+  style,
   onFocus,
   onBlur,
   ...rest
 }: AppInputProps) {
+  const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(isPassword);
 
-  const borderClass = error
-    ? "border-danger bg-danger-soft/30"
-    : focused
-      ? "border-primary bg-surface"
-      : editable
-        ? "border-border bg-surface"
-        : "border-border bg-surface-muted";
+  const webInputReset =
+    Platform.OS === "web"
+      ? ({ outlineStyle: "none", outlineWidth: 0 } as unknown as TextStyle)
+      : undefined;
 
   return (
-    <View className={`gap-1.5 ${containerClassName}`}>
+    <View className={`min-w-0 gap-1.5 ${containerClassName}`}>
       {label ? (
-        <Text className="text-xs font-poppins-medium text-ink-secondary tracking-wide">
+        <Text
+          style={{
+            fontFamily: "Poppins-Medium",
+            fontSize: 12,
+            color: colors.inkSecondary,
+            includeFontPadding: false,
+          }}
+        >
           {label}
         </Text>
       ) : null}
 
       <View
-        className={`flex-row items-center rounded-xl border px-3.5 ${
-          rest.multiline ? "py-3 items-start min-h-[88px]" : "min-h-[48px]"
-        } ${borderClass}`}
+        style={[
+          sharedInputBoxStyle.base,
+          multiline ? sharedInputBoxStyle.multiline : sharedInputBoxStyle.singleLine,
+          getInputSurfaceStyle({
+            focused,
+            hasError: Boolean(error),
+            editable,
+            palette: colors,
+          }),
+        ]}
       >
         {leftIcon ? (
           <Ionicons
             name={leftIcon}
             size={18}
-            color={error ? COLORS.danger : focused ? COLORS.primary : COLORS.inkMuted}
-            style={{ marginRight: 10, marginTop: rest.multiline ? 2 : 0 }}
+            color={error ? colors.danger : focused ? colors.primary : colors.inkMuted}
+            style={{ marginRight: 10, marginTop: multiline ? 2 : 0 }}
           />
         ) : null}
 
         <TextInput
           editable={editable}
+          multiline={multiline}
           secureTextEntry={hidden}
-          placeholderTextColor={COLORS.inkSubtle}
-          selectionColor={COLORS.primary}
-          cursorColor={COLORS.primary}
+          placeholderTextColor={colors.inkSubtle}
+          selectionColor={colors.primary}
+          cursorColor={colors.primary}
+          textAlignVertical={multiline ? "top" : "center"}
           onFocus={(e) => {
             setFocused(true);
             onFocus?.(e);
@@ -79,9 +170,16 @@ export function AppInput({
             setFocused(false);
             onBlur?.(e);
           }}
-          className={`flex-1 font-poppins-regular text-sm text-ink ${
-            editable ? "" : "text-ink-muted"
-          }`}
+          style={[
+            sharedInputBoxStyle.text,
+            {
+              color: editable ? colors.ink : colors.inkMuted,
+              height: multiline ? undefined : "100%",
+              minHeight: multiline ? 68 : undefined,
+            },
+            webInputReset,
+            style,
+          ]}
           {...rest}
         />
 
@@ -90,24 +188,51 @@ export function AppInput({
             accessibilityRole="button"
             accessibilityLabel={hidden ? "Show password" : "Hide password"}
             onPress={() => setHidden((prev) => !prev)}
-            hitSlop={10}
-            className="pl-2"
+            hitSlop={8}
+            style={{
+              height: 36,
+              width: 36,
+              marginRight: -6,
+              borderRadius: RADIUS.sm,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
           >
             <Ionicons
               name={hidden ? "eye-outline" : "eye-off-outline"}
               size={19}
-              color={COLORS.inkMuted}
+              color={focused ? colors.primary : colors.inkMuted}
             />
           </Pressable>
-        ) : (
-          rightSlot
-        )}
+        ) : rightSlot ? (
+          <View style={{ marginLeft: 8 }}>{rightSlot}</View>
+        ) : null}
       </View>
 
       {error ? (
-        <Text className="text-xs font-poppins-regular text-danger">{error}</Text>
+        <Text
+          style={{
+            marginTop: 2,
+            fontFamily: "Poppins-Regular",
+            fontSize: 12,
+            lineHeight: 16,
+            color: colors.danger,
+          }}
+        >
+          {error}
+        </Text>
       ) : helperText ? (
-        <Text className="text-xs font-poppins-regular text-ink-muted">{helperText}</Text>
+        <Text
+          style={{
+            marginTop: 2,
+            fontFamily: "Poppins-Regular",
+            fontSize: 11.5,
+            lineHeight: 16,
+            color: colors.inkMuted,
+          }}
+        >
+          {helperText}
+        </Text>
       ) : null}
     </View>
   );

@@ -3,7 +3,8 @@ import { Image } from "expo-image";
 import React, { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Badge, type BadgeTone } from "@/src/components/ui/Badge";
-import { COLORS } from "@/src/config/theme";
+import { RADIUS, SPACING } from "@/src/config/theme";
+import { useTheme } from "@/src/hooks/use-theme";
 import type { PaymentStatus, RegisteredSession } from "@/src/types/session";
 import {
   extractPopulatedSession,
@@ -32,45 +33,77 @@ export const RegisteredSessionCard = memo(function RegisteredSessionCard({
   registration,
   onReschedule,
 }: RegisteredSessionCardProps) {
+  const { colors, card } = useTheme();
   const session = extractPopulatedSession(registration);
   const sessionId = extractSessionId(registration);
   const title = session?.title ?? "Financial Workshop";
   const thumbnail = session?.thumbnail;
-  const price = registration.discountedPrice ?? registration.originalPrice ?? session?.price ?? 0;
+  const price =
+    registration.discountedPrice ?? registration.originalPrice ?? session?.price ?? 0;
 
   return (
-    <View className="mb-3.5 overflow-hidden rounded-2xl border border-border bg-surface p-4">
-      <View className="flex-row gap-3.5">
+    <View
+      style={{
+        marginBottom: SPACING.md,
+        borderRadius: RADIUS.lg,
+        borderCurve: "continuous",
+        ...card,
+        padding: SPACING.lg,
+      }}
+    >
+      <View style={{ flexDirection: "row", gap: SPACING.md }}>
         {thumbnail ? (
           <Image
             source={{ uri: thumbnail }}
-            style={{ width: 76, height: 76, borderRadius: 12 }}
+            style={{
+              width: 82,
+              height: 82,
+              borderRadius: RADIUS.md,
+              backgroundColor: colors.border,
+            }}
             contentFit="cover"
             transition={180}
           />
         ) : (
-          <View className="h-[76px] w-[76px] items-center justify-center rounded-xl bg-primary-soft">
-            <Ionicons name="calendar" size={26} color={COLORS.primary} />
+          <View
+            style={{
+              height: 82,
+              width: 82,
+              borderRadius: RADIUS.md,
+              borderCurve: "continuous",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: colors.primarySoft,
+            }}
+          >
+            <Ionicons name="calendar" size={26} color={colors.primary} />
           </View>
         )}
 
-        <View className="flex-1 justify-between">
-          <View className="flex-row flex-wrap items-center gap-1.5">
+        <View style={{ flex: 1, minWidth: 0, justifyContent: "space-between", paddingVertical: 2 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
             <Badge
               label={registration.paymentStatus}
               tone={getPaymentTone(registration.paymentStatus)}
-              dot
+              size="sm"
             />
             {session?.mode ? (
               <Badge
                 label={session.mode}
                 tone={session.mode === "Online" ? "info" : "neutral"}
+                size="sm"
               />
             ) : null}
           </View>
 
           <Text
-            className="mt-1.5 font-poppins-bold text-sm text-ink leading-5"
+            style={{
+              marginTop: 6,
+              fontFamily: "Poppins-SemiBold",
+              fontSize: 14,
+              lineHeight: 20,
+              color: colors.ink,
+            }}
             numberOfLines={2}
           >
             {title}
@@ -78,21 +111,44 @@ export const RegisteredSessionCard = memo(function RegisteredSessionCard({
         </View>
       </View>
 
-      <View className="mt-3.5 flex-row items-center justify-between border-t border-border pt-3">
-        <View className="flex-1 pr-3">
-          <View className="flex-row items-center gap-1.5">
-            <Ionicons name="time-outline" size={14} color={COLORS.primary} />
+      <View
+        style={{
+          marginTop: SPACING.md,
+          paddingTop: SPACING.md,
+          borderTopWidth: 1,
+          borderTopColor: colors.separator,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: SPACING.md,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Ionicons name="time-outline" size={14} color={colors.primary} />
             <Text
-              className="font-poppins-medium text-xs text-ink-secondary"
-              style={{ fontVariant: ["tabular-nums"] }}
+              style={{
+                flex: 1,
+                fontFamily: "Poppins-Medium",
+                fontSize: 12,
+                color: colors.inkSecondary,
+                fontVariant: ["tabular-nums"],
+                includeFontPadding: false,
+              }}
               numberOfLines={1}
             >
               {formatDateTime(registration.selectedDate)}
             </Text>
           </View>
           <Text
-            className="mt-0.5 font-poppins-bold text-xs text-ink"
-            style={{ fontVariant: ["tabular-nums"] }}
+            style={{
+              marginTop: 4,
+              fontFamily: "Poppins-SemiBold",
+              fontSize: 12.5,
+              color: colors.ink,
+              fontVariant: ["tabular-nums"],
+              includeFontPadding: false,
+            }}
           >
             Fee: {formatCurrency(price)}
           </Text>
@@ -103,10 +159,28 @@ export const RegisteredSessionCard = memo(function RegisteredSessionCard({
             accessibilityRole="button"
             accessibilityLabel={`Reschedule ${title}`}
             onPress={() => onReschedule(sessionId)}
-            className="flex-row items-center gap-1 rounded-xl border border-indigo-border bg-primary-soft px-3.5 py-2"
+            android_ripple={{ color: colors.ripple, borderless: false }}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              minHeight: 38,
+              paddingHorizontal: 14,
+              borderRadius: RADIUS.md,
+              borderWidth: 1,
+              borderColor: colors.primaryBorder,
+              backgroundColor: colors.primarySoft,
+            }}
           >
-            <Ionicons name="calendar-outline" size={14} color={COLORS.primary} />
-            <Text className="font-poppins-bold text-xs text-primary">
+            <Ionicons name="calendar-outline" size={14} color={colors.primary} />
+            <Text
+              style={{
+                fontFamily: "Poppins-SemiBold",
+                fontSize: 12,
+                color: colors.primary,
+                includeFontPadding: false,
+              }}
+            >
               Reschedule
             </Text>
           </Pressable>

@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
 import { Pressable, Text, View } from "react-native";
+import { useTheme } from "@/src/hooks/use-theme";
 
 interface AppCheckboxProps {
   checked: boolean;
@@ -16,6 +17,8 @@ export function AppCheckbox({
   label,
   accessibilityLabel,
 }: AppCheckboxProps) {
+  const { colors } = useTheme();
+
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -25,23 +28,43 @@ export function AppCheckbox({
         Haptics.selectionAsync().catch(() => {});
         onChange(!checked);
       }}
-      className="flex-row items-center gap-3 py-1"
+      style={{
+        minHeight: 44,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        paddingVertical: 4,
+      }}
     >
       <View
-        className={`h-5 w-5 items-center justify-center rounded-md border ${
-          checked
-            ? "bg-primary border-primary"
-            : "bg-surface border-border-strong"
-        }`}
+        style={{
+          height: 20,
+          width: 20,
+          borderRadius: 6,
+          borderCurve: "continuous",
+          alignItems: "center",
+          justifyContent: "center",
+          borderWidth: 1.5,
+          backgroundColor: checked ? colors.primary : colors.surface,
+          borderColor: checked ? colors.primary : colors.borderStrong,
+        }}
       >
-        {checked ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : null}
+        {checked ? <Ionicons name="checkmark" size={14} color={colors.onPrimary} /> : null}
       </View>
       {typeof label === "string" ? (
-        <Text className="flex-1 font-poppins-regular text-sm text-ink-secondary leading-5">
+        <Text
+          style={{
+            flex: 1,
+            fontFamily: "Poppins-Regular",
+            fontSize: 13.5,
+            lineHeight: 20,
+            color: colors.inkSecondary,
+          }}
+        >
           {label}
         </Text>
       ) : (
-        <View className="flex-1">{label}</View>
+        <View style={{ flex: 1 }}>{label}</View>
       )}
     </Pressable>
   );

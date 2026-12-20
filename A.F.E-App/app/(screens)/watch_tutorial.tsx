@@ -5,12 +5,15 @@ import { ScreenContainer } from "@/src/components/layout/ScreenContainer";
 import { SectionHeader } from "@/src/components/layout/SectionHeader";
 import { AppCard } from "@/src/components/ui/AppCard";
 import { EmptyState } from "@/src/components/ui/EmptyState";
+import { BREAKPOINTS, RADIUS, SPACING } from "@/src/config/theme";
 import { NativeVideoPlayerView } from "@/src/features/tutorials/NativeVideoPlayerView";
 import { YouTubePlayerView } from "@/src/features/tutorials/YouTubePlayerView";
+import { useTheme } from "@/src/hooks/use-theme";
 import { useGetTutorialByIdQuery } from "@/src/store/endpoints/tutorial.api";
 import { extractYouTubeId, formatDate } from "@/src/utils/format";
 
 export default function WatchTutorialScreen() {
+  const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const params = useLocalSearchParams<{
     id?: string;
@@ -24,10 +27,15 @@ export default function WatchTutorialScreen() {
     skip: !tutorialId,
   });
 
-  const title = data?.data?.title ?? (Array.isArray(params.title) ? params.title[0] : params.title) ?? "Tutorial";
+  const title =
+    data?.data?.title ??
+    (Array.isArray(params.title) ? params.title[0] : params.title) ??
+    "Tutorial";
   const description =
     data?.data?.description ??
-    (Array.isArray(params.description) ? params.description[0] : params.description) ??
+    (Array.isArray(params.description)
+      ? params.description[0]
+      : params.description) ??
     "";
   const videoUrl =
     data?.data?.videoUrl ??
@@ -36,13 +44,21 @@ export default function WatchTutorialScreen() {
   const createdAt = data?.data?.createdAt;
 
   const youtubeId = useMemo(() => extractYouTubeId(videoUrl), [videoUrl]);
-  const playerHeight = Math.round((width * 9) / 16);
+  const playerWidth = Math.min(width, BREAKPOINTS.maxMedia);
+  const playerHeight = Math.round((playerWidth * 9) / 16);
 
   return (
-    <ScreenContainer>
+    <ScreenContainer edges={["top", "bottom"]}>
       <SectionHeader title="Tutorial" onBack={() => router.back()} />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingBottom: SPACING["3xl"] + 8,
+          width: "100%",
+          flexGrow: 1,
+        }}
+      >
         {!videoUrl ? (
           <EmptyState
             icon="videocam-off-outline"
@@ -51,19 +67,67 @@ export default function WatchTutorialScreen() {
             actionLabel="Go Back"
             onAction={() => router.back()}
           />
-        ) : youtubeId ? (
-          <YouTubePlayerView videoId={youtubeId} height={playerHeight} />
         ) : (
-          <NativeVideoPlayerView videoUrl={videoUrl} height={playerHeight} />
+          /* Full-bleed dark theater band around the 16:9 video player */
+          <View
+            style={{
+              width: "100%",
+              backgroundColor: colors.mediaBg,
+              alignItems: "center",
+            }}
+          >
+            <View
+              style={{
+                width: "100%",
+                maxWidth: BREAKPOINTS.maxMedia,
+                overflow: width > BREAKPOINTS.maxMedia ? "hidden" : "visible",
+                borderRadius: width > BREAKPOINTS.maxMedia ? RADIUS.md : 0,
+              }}
+            >
+              {youtubeId ? (
+                <YouTubePlayerView videoId={youtubeId} height={playerHeight} />
+              ) : (
+                <NativeVideoPlayerView
+                  videoUrl={videoUrl}
+                  height={playerHeight}
+                />
+              )}
+            </View>
+          </View>
         )}
 
-        <View className="px-5 pt-5 gap-4">
+        <View
+          style={{
+            width: "100%",
+            maxWidth: BREAKPOINTS.maxMedia,
+            alignSelf: "center",
+            paddingHorizontal: SPACING.lg,
+            paddingTop: SPACING.xl,
+            gap: SPACING.lg,
+          }}
+        >
           <View>
-            <Text className="font-poppins-bold text-xl text-ink leading-snug">
+            <Text
+              style={{
+                fontFamily: "Poppins-Bold",
+                fontSize: 20,
+                lineHeight: 27,
+                letterSpacing: -0.2,
+                color: colors.ink,
+              }}
+            >
               {title}
             </Text>
             {createdAt ? (
-              <Text className="mt-1 font-poppins-regular text-xs text-ink-muted">
+              <Text
+                style={{
+                  marginTop: SPACING.xs,
+                  fontFamily: "Poppins-Regular",
+                  fontSize: 12,
+                  color: colors.inkMuted,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
                 Published {formatDate(createdAt, "MMM d, yyyy")}
               </Text>
             ) : null}
@@ -71,10 +135,24 @@ export default function WatchTutorialScreen() {
 
           {description ? (
             <AppCard>
-              <Text className="font-poppins-bold text-sm text-ink mb-1.5">
+              <Text
+                style={{
+                  marginBottom: 6,
+                  fontFamily: "Poppins-SemiBold",
+                  fontSize: 14,
+                  color: colors.ink,
+                }}
+              >
                 About this lesson
               </Text>
-              <Text className="font-poppins-regular text-sm text-ink-secondary leading-6">
+              <Text
+                style={{
+                  fontFamily: "Poppins-Regular",
+                  fontSize: 13.5,
+                  lineHeight: 21,
+                  color: colors.inkSecondary,
+                }}
+              >
                 {description}
               </Text>
             </AppCard>

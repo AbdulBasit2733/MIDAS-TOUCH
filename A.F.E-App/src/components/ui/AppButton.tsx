@@ -1,17 +1,20 @@
 import * as Haptics from "expo-haptics";
-import React from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
   Text,
   type PressableProps,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
-import { COLORS } from "@/src/config/theme";
+import { RADIUS, SPACING } from "@/src/config/theme";
+import { useTheme } from "@/src/hooks/use-theme";
 
 type ButtonVariant = "primary" | "secondary" | "outline" | "danger" | "ghost";
 type ButtonSize = "sm" | "md" | "lg";
 
-interface AppButtonProps extends Omit<PressableProps, "children"> {
+interface AppButtonProps extends Omit<PressableProps, "children" | "style"> {
   label: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -20,40 +23,22 @@ interface AppButtonProps extends Omit<PressableProps, "children"> {
   fullWidth?: boolean;
   haptic?: boolean;
   className?: string;
+  style?: StyleProp<ViewStyle>;
 }
 
-const VARIANT_CLASSES: Record<ButtonVariant, { container: string; text: string; spinner: string }> = {
-  primary: {
-    container: "bg-primary active:bg-primary-hover",
-    text: "text-white",
-    spinner: "#FFFFFF",
+const SIZE_STYLES: Record<ButtonSize, { container: ViewStyle; fontSize: number }> = {
+  sm: {
+    container: { height: 38, paddingHorizontal: 14, borderRadius: RADIUS.sm + 2 },
+    fontSize: 12,
   },
-  secondary: {
-    container: "bg-primary-soft border border-indigo-border",
-    text: "text-primary",
-    spinner: COLORS.primary,
+  md: {
+    container: { height: 48, paddingHorizontal: SPACING.xl, borderRadius: RADIUS.md },
+    fontSize: 14,
   },
-  outline: {
-    container: "bg-surface border border-border-strong",
-    text: "text-ink",
-    spinner: COLORS.ink,
+  lg: {
+    container: { height: 52, paddingHorizontal: SPACING["2xl"], borderRadius: RADIUS.lg },
+    fontSize: 15,
   },
-  danger: {
-    container: "bg-danger active:opacity-90",
-    text: "text-white",
-    spinner: "#FFFFFF",
-  },
-  ghost: {
-    container: "bg-transparent",
-    text: "text-primary",
-    spinner: COLORS.primary,
-  },
-};
-
-const SIZE_CLASSES: Record<ButtonSize, { container: string; text: string }> = {
-  sm: { container: "px-3.5 py-2.5 min-h-[38px] rounded-xl", text: "text-xs" },
-  md: { container: "px-5 py-3.5 min-h-[48px] rounded-xl", text: "text-sm" },
-  lg: { container: "px-6 py-4 min-h-[52px] rounded-2xl", text: "text-base" },
 };
 
 export function AppButton({
@@ -66,12 +51,55 @@ export function AppButton({
   fullWidth = false,
   haptic = true,
   className = "",
+  style,
   onPress,
   ...rest
 }: AppButtonProps) {
-  const styles = VARIANT_CLASSES[variant];
-  const sizing = SIZE_CLASSES[size];
+  const { colors, isDark } = useTheme();
+  const [pressed, setPressed] = useState(false);
+  const sizeCfg = SIZE_STYLES[size];
   const isDisabled = disabled || loading;
+
+  const variantMap: Record<
+    ButtonVariant,
+    { container: ViewStyle; textColor: string; ripple: string }
+  > = {
+    primary: {
+      container: { backgroundColor: colors.primary },
+      textColor: colors.onPrimary,
+      ripple: colors.rippleOnPrimary,
+    },
+    secondary: {
+      container: {
+        backgroundColor: colors.primarySoft,
+        borderWidth: 1,
+        borderColor: colors.primaryBorder,
+      },
+      textColor: colors.primary,
+      ripple: colors.ripple,
+    },
+    outline: {
+      container: {
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.borderStrong,
+      },
+      textColor: colors.ink,
+      ripple: colors.ripple,
+    },
+    danger: {
+      container: { backgroundColor: colors.danger },
+      textColor: isDark ? colors.canvas : colors.onDark,
+      ripple: colors.rippleOnPrimary,
+    },
+    ghost: {
+      container: { backgroundColor: "transparent" },
+      textColor: colors.primary,
+      ripple: colors.ripple,
+    },
+  };
+
+  const variantCfg = variantMap[variant];
 
   const handlePress: PressableProps["onPress"] = (event) => {
     if (isDisabled) return;
@@ -88,22 +116,39 @@ export function AppButton({
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       onPress={handlePress}
-      style={({ pressed }) => ({
-        opacity: isDisabled ? 0.55 : pressed ? 0.88 : 1,
-        transform: [{ scale: pressed && !isDisabled ? 0.985 : 1 }],
-      })}
-      className={`flex-row items-center justify-center gap-2 ${styles.container} ${sizing.container} ${
-        fullWidth ? "w-full" : ""
-      } ${className}`}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      android_ripple={{ color: variantCfg.ripple, borderless: false }}
+      className={className}
+      style={[
+        {
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: SPACING.sm,
+          overflow: "hidden",
+          width: fullWidth ? "100%" : undefined,
+          opacity: isDisabled ? 0.5 : pressed ? 0.88 : 1,
+          transform: [{ scale: pressed && !isDisabled ? 0.98 : 1 }],
+        },
+        variantCfg.container,
+        sizeCfg.container,
+        style,
+      ]}
       {...rest}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={styles.spinner} />
+        <ActivityIndicator size="small" color={variantCfg.textColor} />
       ) : (
         leftIcon
       )}
       <Text
-        className={`font-poppins-bold tracking-tight ${styles.text} ${sizing.text}`}
+        style={{
+          fontFamily: "Poppins-SemiBold",
+          fontSize: sizeCfg.fontSize,
+          color: variantCfg.textColor,
+          includeFontPadding: false,
+        }}
         numberOfLines={1}
       >
         {label}

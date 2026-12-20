@@ -3,19 +3,27 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import React, { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { ScreenContainer } from "@/src/components/layout/ScreenContainer";
-import { AppButton } from "@/src/components/ui/AppButton";
 import { AppCard } from "@/src/components/ui/AppCard";
 import { Badge } from "@/src/components/ui/Badge";
 import { ConfirmModal } from "@/src/components/ui/ConfirmModal";
 import { ENV } from "@/src/config/env";
-import { COLORS } from "@/src/config/theme";
+import { BREAKPOINTS, RADIUS, SPACING } from "@/src/config/theme";
 import {
   DeleteAccountModal,
   InfoRow,
+  ActionRow,
+  SettingsGroup,
 } from "@/src/features/profile/ProfileComponents";
 import { useAppDispatch, useAppSelector } from "@/src/hooks/use-redux";
+import { useTheme } from "@/src/hooks/use-theme";
 import { apiSlice } from "@/src/store/api";
 import { useDeleteMyAccountMutation } from "@/src/store/endpoints/auth.api";
 import { useGetRegisteredSessionsQuery } from "@/src/store/endpoints/session.api";
@@ -33,11 +41,13 @@ import { toast } from "@/src/utils/toast";
 import { clearToken } from "@/src/utils/token";
 
 export default function ProfileScreen() {
+  const { colors } = useTheme();
   const dispatch = useAppDispatch();
   const { user: authUser } = useAppSelector((state) => state.auth);
   const { data: userRes, isFetching, refetch } = useGetUserDetailsQuery();
   const { data: regRes } = useGetRegisteredSessionsQuery();
-  const [deleteMyAccount, { isLoading: isDeleting }] = useDeleteMyAccountMutation();
+  const [deleteMyAccount, { isLoading: isDeleting }] =
+    useDeleteMyAccountMutation();
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -77,9 +87,13 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScreenContainer>
+    <ScreenContainer edges={[]}>
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: 36, gap: 16 }}
+        contentContainerStyle={{
+          paddingHorizontal: SPACING.lg,
+          paddingTop: SPACING.lg,
+          paddingBottom: SPACING["3xl"],
+        }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -87,135 +101,256 @@ export default function ProfileScreen() {
             onRefresh={() => {
               void refetch();
             }}
-            tintColor={COLORS.primary}
-            colors={[COLORS.primary]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
-        <View className="flex-row items-center justify-between">
-          <Text className="font-poppins-bold text-2xl text-ink tracking-tight">
+        <View
+          style={{
+            gap: SPACING.lg,
+            width: "100%",
+            maxWidth: BREAKPOINTS.maxForm,
+            alignSelf: "center",
+          }}
+        >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: "Poppins-Bold",
+              fontSize: 22,
+              lineHeight: 28,
+              letterSpacing: -0.3,
+              color: colors.ink,
+              includeFontPadding: false,
+            }}
+          >
             Profile
           </Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Edit profile"
             onPress={() => router.push("/(screens)")}
-            className="flex-row items-center gap-1.5 rounded-xl border border-indigo-border bg-primary-soft px-3.5 py-2"
+            android_ripple={{ color: colors.ripple, borderless: false }}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingHorizontal: 14,
+              minHeight: 38,
+              borderRadius: RADIUS.md,
+              borderWidth: 1,
+              borderColor: colors.primaryBorder,
+              backgroundColor: colors.primarySoft,
+            }}
           >
-            <Ionicons name="create-outline" size={16} color={COLORS.primary} />
-            <Text className="font-poppins-bold text-xs text-primary">Edit</Text>
+            <Ionicons name="create-outline" size={16} color={colors.primary} />
+            <Text
+              style={{
+                fontFamily: "Poppins-SemiBold",
+                fontSize: 12,
+                color: colors.primary,
+                includeFontPadding: false,
+              }}
+            >
+              Edit
+            </Text>
           </Pressable>
         </View>
 
         {/* Identity Card */}
         <AppCard>
-          <View className="flex-row items-center gap-4">
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: SPACING.lg,
+            }}
+          >
             {profile?.profilePic ? (
               <Image
                 source={{ uri: profile.profilePic }}
-                style={{ width: 64, height: 64, borderRadius: 32 }}
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: 32,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
                 contentFit="cover"
               />
             ) : (
-              <View className="h-16 w-16 items-center justify-center rounded-full bg-primary">
-                <Text className="font-poppins-bold text-xl text-white">
+              <View
+                style={{
+                  height: 64,
+                  width: 64,
+                  borderRadius: 32,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: colors.primary,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "Poppins-Bold",
+                    fontSize: 20,
+                    color: colors.onPrimary,
+                    includeFontPadding: false,
+                  }}
+                >
                   {getInitials(profile?.firstname, profile?.lastname)}
                 </Text>
               </View>
             )}
 
-            <View className="flex-1">
-              <Text className="font-poppins-bold text-lg text-ink" numberOfLines={1}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text
+                style={{
+                  fontFamily: "Poppins-SemiBold",
+                  fontSize: 17,
+                  lineHeight: 22,
+                  color: colors.ink,
+                }}
+                numberOfLines={1}
+              >
                 {profile?.firstname} {profile?.lastname}
               </Text>
-              <Text className="font-poppins-regular text-xs text-ink-muted" numberOfLines={1}>
+              <Text
+                style={{
+                  fontFamily: "Poppins-Regular",
+                  fontSize: 12,
+                  color: colors.inkMuted,
+                }}
+                numberOfLines={1}
+              >
                 {profile?.email}
               </Text>
-              <View className="mt-1.5">
+              <View style={{ marginTop: 6, flexDirection: "row" }}>
                 <Badge
                   label={profile?.isVerified ? "Verified Account" : "Unverified"}
                   tone={profile?.isVerified ? "success" : "warning"}
-                  dot
                 />
               </View>
             </View>
           </View>
 
-          <View className="mt-4 flex-row border-t border-border pt-4">
-            <View className="flex-1 items-center border-r border-border">
-              <Text
-                className="font-poppins-bold text-lg text-ink"
-                style={{ fontVariant: ["tabular-nums"] }}
+          <View
+            style={{
+              marginTop: SPACING.lg,
+              flexDirection: "row",
+              borderTopWidth: 1,
+              borderTopColor: colors.separator,
+              paddingTop: SPACING.lg,
+            }}
+          >
+            {[
+              { label: "Bookings", value: bookedCount },
+              { label: "Insurances", value: insuranceCount },
+              { label: "Investments", value: investmentCount },
+            ].map((stat, idx) => (
+              <View
+                key={stat.label}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  alignItems: "center",
+                  paddingHorizontal: 4,
+                  borderRightWidth: idx < 2 ? 1 : 0,
+                  borderRightColor: colors.separator,
+                }}
               >
-                {bookedCount}
-              </Text>
-              <Text className="font-poppins-regular text-[11px] text-ink-muted">
-                Bookings
-              </Text>
-            </View>
-            <View className="flex-1 items-center border-r border-border">
-              <Text
-                className="font-poppins-bold text-lg text-ink"
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {insuranceCount}
-              </Text>
-              <Text className="font-poppins-regular text-[11px] text-ink-muted">
-                Insurances
-              </Text>
-            </View>
-            <View className="flex-1 items-center">
-              <Text
-                className="font-poppins-bold text-lg text-ink"
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {investmentCount}
-              </Text>
-              <Text className="font-poppins-regular text-[11px] text-ink-muted">
-                Investments
-              </Text>
-            </View>
+                <Text
+                  style={{
+                    fontFamily: "Poppins-Bold",
+                    fontSize: 18,
+                    lineHeight: 22,
+                    color: colors.ink,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {stat.value}
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: "Poppins-Regular",
+                    fontSize: 11,
+                    color: colors.inkMuted,
+                  }}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                >
+                  {stat.label}
+                </Text>
+              </View>
+            ))}
           </View>
         </AppCard>
 
-        {/* Personal Details */}
-        <AppCard>
-          <Text className="mb-1 font-poppins-bold text-sm text-ink">
-            Personal Details
-          </Text>
-          <InfoRow icon="call-outline" label="Phone" value={profile?.phone || "Not provided"} tabular />
+        <SettingsGroup title="Personal Details" inset>
+          <InfoRow
+            isFirst
+            icon="call-outline"
+            label="Phone"
+            value={profile?.phone || "Not provided"}
+            tabular
+          />
           <InfoRow
             icon="calendar-outline"
             label="Date of Birth"
-            value={profile?.dob ? formatDate(profile.dob, "dd MMM yyyy") : "Not provided"}
+            value={
+              profile?.dob
+                ? formatDate(profile.dob, "dd MMM yyyy")
+                : "Not provided"
+            }
             tabular
           />
-          <InfoRow icon="person-outline" label="Gender" value={profile?.gender || "Not provided"} />
-          <InfoRow icon="briefcase-outline" label="Occupation" value={profile?.occupation || "Not provided"} />
+          <InfoRow
+            icon="person-outline"
+            label="Gender"
+            value={profile?.gender || "Not provided"}
+          />
+          <InfoRow
+            icon="briefcase-outline"
+            label="Occupation"
+            value={profile?.occupation || "Not provided"}
+          />
           <InfoRow
             icon="location-outline"
             label="Location"
             value={
-              [profile?.city, profile?.country].filter(Boolean).join(", ") || "Not provided"
+              [profile?.city, profile?.country].filter(Boolean).join(", ") ||
+              "Not provided"
             }
           />
-        </AppCard>
+        </SettingsGroup>
 
-        {/* Financial Summary & Masked Optional IDs */}
-        <AppCard>
-          <Text className="mb-1 font-poppins-bold text-sm text-ink">
-            Financial Profile
-          </Text>
+        <SettingsGroup title="Financial Profile" inset>
           <InfoRow
+            isFirst
             icon="cash-outline"
             label="Annual Income"
-            value={profile?.income ? formatExactCurrency(profile.income) : "Not provided"}
+            value={
+              profile?.income
+                ? formatExactCurrency(profile.income)
+                : "Not provided"
+            }
             tabular
           />
           <InfoRow
             icon="wallet-outline"
             label="Net Worth"
-            value={profile?.netWorth ? formatExactCurrency(profile.netWorth) : "Not provided"}
+            value={
+              profile?.netWorth
+                ? formatExactCurrency(profile.netWorth)
+                : "Not provided"
+            }
             tabular
           />
           <InfoRow
@@ -230,69 +365,46 @@ export default function ProfileScreen() {
             value={maskPan(profile?.panCard)}
             tabular
           />
-        </AppCard>
+        </SettingsGroup>
 
-        {/* Legal & Support (Play Store Compliance) */}
-        <AppCard padded={false} className="overflow-hidden">
-          <Pressable
-            accessibilityRole="button"
+        <SettingsGroup title="Legal & Support">
+          <ActionRow
+            isFirst
+            icon="shield-outline"
+            label="Privacy Policy"
+            trailing="external"
             onPress={() => openLegalLink(ENV.PRIVACY_URL)}
-            className="flex-row items-center justify-between border-b border-border px-4 py-3.5"
-          >
-            <View className="flex-row items-center gap-3">
-              <Ionicons name="shield-outline" size={19} color={COLORS.primary} />
-              <Text className="font-poppins-medium text-sm text-ink">
-                Privacy Policy
-              </Text>
-            </View>
-            <Ionicons name="open-outline" size={16} color={COLORS.inkMuted} />
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
+          />
+          <ActionRow
+            icon="document-text-outline"
+            label="Terms of Service"
+            trailing="external"
             onPress={() => openLegalLink(ENV.TERMS_URL)}
-            className="flex-row items-center justify-between border-b border-border px-4 py-3.5"
-          >
-            <View className="flex-row items-center gap-3">
-              <Ionicons name="document-text-outline" size={19} color={COLORS.primary} />
-              <Text className="font-poppins-medium text-sm text-ink">
-                Terms of Service
-              </Text>
-            </View>
-            <Ionicons name="open-outline" size={16} color={COLORS.inkMuted} />
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
+          />
+          <ActionRow
+            icon="information-circle-outline"
+            label="About A.F.E & Data Rights"
+            trailing="chevron"
             onPress={() => router.push("/(auth)/terms_agree")}
-            className="flex-row items-center justify-between px-4 py-3.5"
-          >
-            <View className="flex-row items-center gap-3">
-              <Ionicons name="information-circle-outline" size={19} color={COLORS.primary} />
-              <Text className="font-poppins-medium text-sm text-ink">
-                About A.F.E & Data Rights
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={COLORS.inkMuted} />
-          </Pressable>
-        </AppCard>
+          />
+        </SettingsGroup>
 
-        {/* Account Actions */}
-        <View className="gap-3 pt-1">
-          <AppButton
+        <SettingsGroup title="Account">
+          <ActionRow
+            isFirst
+            icon="log-out-outline"
             label="Sign Out"
-            variant="outline"
-            leftIcon={<Ionicons name="log-out-outline" size={18} color={COLORS.ink} />}
+            trailing="chevron"
             onPress={() => setShowLogoutModal(true)}
-            fullWidth
           />
-          <AppButton
+          <ActionRow
+            icon="trash-outline"
             label="Delete Account"
-            variant="danger"
-            leftIcon={<Ionicons name="trash-outline" size={18} color="#FFFFFF" />}
+            trailing="none"
+            tone="danger"
             onPress={() => setShowDeleteModal(true)}
-            fullWidth
           />
+        </SettingsGroup>
         </View>
       </ScrollView>
 
