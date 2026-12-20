@@ -1,293 +1,262 @@
-import { useRegisterUserFnMutation } from "@/redux/features/auth-api/auth-api";
-import RNDateTimePicker from "@react-native-community/datetimepicker";
+import { Ionicons } from "@expo/vector-icons";
+import DateTimePicker from "@react-native-community/datetimepicker";
 import { Link, router } from "expo-router";
 import React, { useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   Text,
-  TextInput,
-  ToastAndroid,
-  TouchableOpacity,
   View,
 } from "react-native";
-import RNPickerSelect from "react-native-picker-select";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { moderateScale, verticalScale } from "react-native-size-matters";
+import { SectionHeader } from "@/src/components/layout/SectionHeader";
+import { AppButton } from "@/src/components/ui/AppButton";
+import { AppCheckbox } from "@/src/components/ui/AppCheckbox";
+import { AppInput } from "@/src/components/ui/AppInput";
+import { ChipGroup, type ChipOption } from "@/src/components/ui/ChipGroup";
+import { COLORS } from "@/src/config/theme";
+import { useRegisterUserMutation } from "@/src/store/endpoints/auth.api";
+import type { Gender } from "@/src/types/user";
+import { formatDate, getApiErrorMessage } from "@/src/utils/format";
+import { toast } from "@/src/utils/toast";
+import { isAtLeastAge, REGEX, validatePassword } from "@/src/utils/validation";
 
-export interface REGISTER_PROPS {
-  firstname: string;
-  lastname: string;
-  email: string;
-  password: string;
-  dob: string;
-  gender: string;
-}
+const GENDER_OPTIONS: ChipOption<Gender>[] = [
+  { label: "Male", value: "Male" },
+  { label: "Female", value: "Female" },
+  { label: "Other", value: "Other" },
+];
 
-// Reusable InputField component
-const InputField = ({
-  label,
-  value,
-  onChangeText,
-  placeholder,
-  keyboardType = "default",
-  secureTextEntry = false,
-}: {
-  label: string;
-  value: string;
-  onChangeText: (text: string) => void;
-  placeholder: string;
-  keyboardType?: import("react-native").KeyboardTypeOptions;
-  secureTextEntry?: boolean;
-}) => (
-  <View className="gap-2">
-    <Text className="text-xl font-semibold">{label}</Text>
-    <TextInput
-      className="border border-slate-400 text-black dark:text-white font-medium rounded-md px-2 py-4 w-full"
-      onChangeText={onChangeText}
-      value={value}
-      placeholder={placeholder}
-      keyboardType={keyboardType}
-      secureTextEntry={secureTextEntry}
-    />
-  </View>
-);
-
-const Register = () => {
-
-  // console.log("Register");
+export default function RegisterScreen() {
+  const [registerUser, { isLoading }] = useRegisterUserMutation();
 
   const [firstname, setFirstname] = useState("");
   const [lastname, setLastname] = useState("");
-  const [gender, setGender] = useState("Male");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [dob, setDob] = useState(new Date());
-  const [showModel, setShowModel] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+  const [gender, setGender] = useState<Gender>("Male");
+  const [dob, setDob] = useState<Date | null>(null);
+  const [showPicker, setShowPicker] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const [registerFn, { isLoading }] = useRegisterUserFnMutation();
+  const maxDob = new Date();
+  maxDob.setFullYear(maxDob.getFullYear() - 13);
 
-  const onChange = (event: any, selectedDate?: Date) => {
-    const currentDate = selectedDate || dob;
-    setShowModel(Platform.OS === "ios"); // keep picker open on iOS, close on Android
-    setDob(currentDate);
-  };
-
-  const handleRegisterUser = async () => {
-    // ✅ Validation
-    if (!firstname || !lastname || !email || !password) {
-      const message = "Please fill in all required fields";
-      if (Platform.OS === "android") {
-        ToastAndroid.showWithGravityAndOffset(
-          message,
-          ToastAndroid.LONG,
-          ToastAndroid.BOTTOM,
-          25,
-          50
-        );
-      } else {
-        Alert.alert("Validation Error", message);
-      }
-      return;
+  const handleRegister = async () => {
+    const next: Record<string, string> = {};
+    if (firstname.trim().length < 2) next.firstname = "At least 2 characters";
+    if (lastname.trim().length < 2) next.lastname = "At least 2 characters";
+    if (!REGEX.email.test(email.trim().toLowerCase())) {
+      next.email = "Enter a valid email address";
     }
+    const pwdError = validatePassword(password);
+    if (pwdError) next.password = pwdError;
+    if (!dob) {
+      next.dob = "Please select your date of birth";
+    } else if (!isAtLeastAge(dob.toISOString(), 13)) {
+      next.dob = "You must be at least 13 years old";
+    }
+    if (!acceptedTerms) {
+      next.terms = "Please accept the Terms & Privacy Policy";
+    }
+
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
 
     try {
-      const formData: REGISTER_PROPS = {
-        firstname,
-        lastname,
-        email,
+      const res = await registerUser({
+        firstname: firstname.trim(),
+        lastname: lastname.trim(),
+        email: email.trim().toLowerCase(),
         password,
-        dob: dob.toISOString(),
         gender,
-      };
+        dob: dob!.toISOString().split("T")[0],
+      }).unwrap();
 
-      const data = await registerFn({ formData }).unwrap();
-      // console.log("Register Response", data);
-
-      if (data.success) {
-        const successMessage = "Registered Successfully, Please Verify Your Email";
-        if (Platform.OS === "android") {
-          ToastAndroid.showWithGravityAndOffset(
-            successMessage,
-            ToastAndroid.LONG,
-            ToastAndroid.BOTTOM,
-            25,
-            50
-          );
-        } else {
-          Alert.alert("Success", successMessage);
-        }
-
-        setTimeout(() => {
-          router.push("/(auth)/login");
-        }, 2000);
-      } else {
-        const errorMessage = data.message || "Registration failed";
-        if (Platform.OS === "android") {
-          ToastAndroid.showWithGravityAndOffset(
-            errorMessage,
-            ToastAndroid.LONG,
-            ToastAndroid.BOTTOM,
-            25,
-            50
-          );
-        } else {
-          Alert.alert("Error", errorMessage);
-        }
-      }
-    } catch (error: any) {
-      console.error("Registration error:", error);
-      const errorMessage = error?.data?.message || "An error occurred during registration";
-      if (Platform.OS === "android") {
-        ToastAndroid.showWithGravityAndOffset(
-          errorMessage,
-          ToastAndroid.LONG,
-          ToastAndroid.BOTTOM,
-          25,
-          50
-        );
-      } else {
-        Alert.alert("Error", errorMessage);
-      }
+      toast.success(
+        "Account created",
+        res.message || "Please verify your email and sign in."
+      );
+      router.replace("/(auth)/login");
+    } catch (err) {
+      toast.error("Registration failed", getApiErrorMessage(err));
     }
   };
 
-  // ✅ MOVED return statement to component level (not inside handleRegisterUser)
   return (
-    <ScrollView style={{ padding: moderateScale(20), backgroundColor: "white" }}>
-      <SafeAreaView
-        className="shadow-md rounded-md bg-slate-100 py-10 px-5 gap-5"
-        style={{
-          paddingHorizontal: moderateScale(20),
-          marginTop: verticalScale(40),
-        }}
+    <SafeAreaView className="flex-1 bg-canvas">
+      <SectionHeader
+        title="Create Account"
+        subtitle="Join A.F.E workshops and tutorials"
+        onBack={() => router.back()}
+      />
+
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        className="flex-1"
       >
-        <Text
-          className="text-center text-primary font-extrabold tracking-wider"
-          style={{ fontSize: moderateScale(30) }}
+        <ScrollView
+          contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          Register
-        </Text>
-
-        <InputField
-          label="First Name"
-          value={firstname}
-          onChangeText={setFirstname}
-          placeholder="Enter Your First Name"
-        />
-
-        <InputField
-          label="Last Name"
-          value={lastname}
-          onChangeText={setLastname}
-          placeholder="Enter Your Last Name"
-        />
-
-        <View className="gap-2">
-          <Text className="text-xl font-semibold">Gender</Text>
-          <View className="border rounded-md border-slate-400">
-            <RNPickerSelect
-              value={gender}
-              onValueChange={setGender}
-              items={[
-                { label: "Male", value: "Male" },
-                { label: "Female", value: "Female" },
-              ]}
-              placeholder={{ label: "Select Gender", value: null }}
-            />
-          </View>
-        </View>
-
-        <View className="gap-2">
-          <Text className="text-xl font-semibold">Date of Birth</Text>
-          <Pressable
-            onPress={() => setShowModel(true)}
-            className="border border-slate-400 font-medium rounded-md px-2 py-4 w-full bg-white"
-          >
-            <Text className="text-lg text-black">
-              {dob.toLocaleDateString("en-US", {
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
-            </Text>
-          </Pressable>
-          {showModel && (
-            <RNDateTimePicker
-              value={dob}
-              mode="date"
-              display={Platform.OS === "ios" ? "spinner" : "calendar"}
-              onChange={onChange}
-              maximumDate={new Date()} // ✅ Prevent future dates
-            />
-          )}
-        </View>
-
-        <InputField
-          label="Email"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="Enter Your Email Address"
-          keyboardType="email-address"
-        />
-
-        <View className="gap-2">
-          <Text className="text-xl font-semibold">Password</Text>
-          <View className="flex-row items-center border border-slate-400 rounded-md bg-white">
-            <TextInput
-              className="flex-1 px-2 py-4 font-medium text-black"
-              onChangeText={setPassword}
-              value={password}
-              placeholder="Enter Your Password"
-              secureTextEntry={!showPassword}
-            />
-            <TouchableOpacity
-              onPress={() => setShowPassword(!showPassword)}
-              style={{ paddingHorizontal: 10, paddingVertical: 8 }}
-            >
-              <Text className="text-primary font-semibold">
-                {showPassword ? "Hide" : "Show"}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <Pressable
-          onPress={handleRegisterUser}
-          disabled={isLoading}
-          style={({ pressed }) => ({
-            opacity: pressed || isLoading ? 0.7 : 1,
-          })}
-          className={`px-4 py-3 rounded-lg mx-24 ${isLoading ? "bg-gray-400" : "bg-primary"
-            }`}
-        >
-          {isLoading ? (
-            <View className="flex-row items-center justify-center gap-2">
-              <ActivityIndicator color="white" size="small" />
-              <Text className="text-center text-white font-semibold text-lg">
-                Registering...
-              </Text>
+          <View className="rounded-2xl border border-border bg-surface p-5 gap-4">
+            <View className="flex-row gap-3">
+              <View className="flex-1">
+                <AppInput
+                  label="First Name"
+                  placeholder="Aarav"
+                  value={firstname}
+                  onChangeText={setFirstname}
+                  error={errors.firstname}
+                />
+              </View>
+              <View className="flex-1">
+                <AppInput
+                  label="Last Name"
+                  placeholder="Mehta"
+                  value={lastname}
+                  onChangeText={setLastname}
+                  error={errors.lastname}
+                />
+              </View>
             </View>
-          ) : (
-            <Text className="text-center text-white font-semibold text-lg">Register</Text>
-          )}
-        </Pressable>
 
-        <View className="flex-row justify-center items-center py-10 gap-2">
-          <Text className="text-xl">Already have an account?</Text>
-          <Link href="/(auth)/login" asChild>
-            <Pressable>
-              <Text className="text-primary text-xl font-bold">Login</Text>
-            </Pressable>
-          </Link>
-        </View>
-      </SafeAreaView>
-    </ScrollView>
+            <AppInput
+              label="Email Address"
+              placeholder="you@example.com"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              leftIcon="mail-outline"
+              error={errors.email}
+            />
+
+            <AppInput
+              label="Password"
+              placeholder="Create a strong password"
+              helperText="8+ chars with uppercase, lowercase, number & symbol"
+              value={password}
+              onChangeText={setPassword}
+              isPassword
+              autoCapitalize="none"
+              leftIcon="lock-closed-outline"
+              error={errors.password}
+            />
+
+            <View className="gap-1.5">
+              <Text className="text-xs font-poppins-medium text-ink-secondary tracking-wide">
+                Date of Birth
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Select date of birth"
+                onPress={() => setShowPicker(true)}
+                className={`min-h-[48px] flex-row items-center justify-between rounded-xl border px-3.5 ${
+                  errors.dob ? "border-danger bg-danger-soft/30" : "border-border bg-surface"
+                }`}
+              >
+                <View className="flex-row items-center gap-2.5">
+                  <Ionicons name="calendar-outline" size={18} color={COLORS.primary} />
+                  <Text
+                    className={`font-poppins-regular text-sm ${
+                      dob ? "text-ink" : "text-ink-subtle"
+                    }`}
+                    style={dob ? { fontVariant: ["tabular-nums"] } : undefined}
+                  >
+                    {dob ? formatDate(dob.toISOString(), "dd MMM yyyy") : "Select date of birth"}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-down" size={16} color={COLORS.inkMuted} />
+              </Pressable>
+              {errors.dob ? (
+                <Text className="text-xs font-poppins-regular text-danger">
+                  {errors.dob}
+                </Text>
+              ) : null}
+            </View>
+
+            {showPicker ? (
+              <DateTimePicker
+                value={dob ?? maxDob}
+                mode="date"
+                display={Platform.OS === "ios" ? "spinner" : "default"}
+                maximumDate={maxDob}
+                onChange={(_event, picked) => {
+                  setShowPicker(Platform.OS === "ios");
+                  if (picked) {
+                    setDob(picked);
+                    setErrors((prev) => {
+                      const copy = { ...prev };
+                      delete copy.dob;
+                      return copy;
+                    });
+                  }
+                }}
+              />
+            ) : null}
+
+            <ChipGroup
+              label="Gender"
+              options={GENDER_OPTIONS}
+              value={gender}
+              onChange={setGender}
+              equalWidth
+            />
+
+            <View className="pt-1">
+              <AppCheckbox
+                checked={acceptedTerms}
+                onChange={setAcceptedTerms}
+                accessibilityLabel="Accept Terms of Service and Privacy Policy"
+                label={
+                  <Text className="font-poppins-regular text-xs text-ink-secondary leading-5">
+                    I agree to the{" "}
+                    <Link href="/(auth)/terms_agree" asChild>
+                      <Text className="font-poppins-bold text-primary underline">
+                        Terms of Service & Privacy Policy
+                      </Text>
+                    </Link>
+                    .
+                  </Text>
+                }
+              />
+              {errors.terms ? (
+                <Text className="mt-1 text-xs font-poppins-regular text-danger">
+                  {errors.terms}
+                </Text>
+              ) : null}
+            </View>
+
+            <View className="pt-2">
+              <AppButton
+                label={isLoading ? "Creating account..." : "Create Account"}
+                onPress={handleRegister}
+                loading={isLoading}
+                size="lg"
+                fullWidth
+              />
+            </View>
+          </View>
+
+          <View className="mt-6 flex-row items-center justify-center gap-1.5">
+            <Text className="font-poppins-regular text-sm text-ink-muted">
+              Already have an account?
+            </Text>
+            <Link href="/(auth)/login" asChild>
+              <Pressable hitSlop={8}>
+                <Text className="font-poppins-bold text-sm text-primary">
+                  Sign in
+                </Text>
+              </Pressable>
+            </Link>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
-};
-
-export default Register;
+}

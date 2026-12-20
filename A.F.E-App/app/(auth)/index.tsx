@@ -1,103 +1,54 @@
-import imagePath from "@/constants/imagePath";
-import { useAppSelector } from "@/hooks/use-redux";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import React, { useEffect } from "react";
-import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { moderateScale, verticalScale } from "react-native-size-matters";
+import { APP_BRAND, ASSETS, COLORS } from "@/src/config/theme";
+import { useAppSelector } from "@/src/hooks/use-redux";
 
-const Auth = () => {
-  const { isLoading, isAuthenticated } = useAppSelector((state) => state.auth);
+export default function WelcomeSplashScreen() {
+  const { isAuthenticated, isBootstrapping } = useAppSelector(
+    (state) => state.auth
+  );
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (isAuthenticated) {
-        router.push("/(tabs)"); 
-      } else {
-        router.push("/(auth)/login"); 
-      }
-    }, 2500);
-
-    return () => clearTimeout(timer);
-  }, [isAuthenticated]);
+    if (isBootstrapping) return;
+    if (isAuthenticated) {
+      router.replace("/(tabs)");
+    } else {
+      router.replace("/(auth)/login");
+    }
+  }, [isAuthenticated, isBootstrapping]);
 
   return (
-    <SafeAreaView
-    className="w-full flex-1 items-center justify-between bg-white"
-    style={{ paddingVertical: verticalScale(60) }}
-  >
-    <View />
+    <SafeAreaView className="flex-1 items-center justify-between bg-canvas px-8 py-16">
+      <View />
 
-    <View className="items-center" style={{ gap: verticalScale(12) }}>
-      <Image
-        style={styles.logo}
-        source={imagePath.logo}
-        resizeMode="contain"
-      />
-      <Text
-        className="text-primary font-extrabold tracking-widest text-center"
-        style={{ fontSize: moderateScale(36) }}
-      >
-        A.F.E
-      </Text>
-      <Text
-        className="text-neutral-800 font-semibold text-center tracking-wider"
-        style={{ fontSize: moderateScale(22) }}
-      >
-        Academy of Financial Engineering
-      </Text>
-      <Text
-        className="text-secondary text-center font-medium tracking-wide"
-        style={{ fontSize: moderateScale(14) }}
-      >
-        The Only Way To Financial Freedom
-      </Text>
-    </View>
-
-    <View
-      className="items-center justify-end"
-      style={{ height: verticalScale(90) }}
-    >
-      {isLoading ? (
-        <>
-          <ActivityIndicator
-            size={moderateScale(45)}
-            color="#0ea5e9" // Tailwind's sky-500
+      <View className="items-center">
+        <View className="mb-6 h-28 w-28 overflow-hidden rounded-3xl border border-border bg-surface p-2">
+          <Image
+            source={ASSETS.logo}
+            style={{ width: "100%", height: "100%" }}
+            contentFit="contain"
           />
-          <Text
-            className="text-primary font-semibold mt-4"
-            style={{ fontSize: moderateScale(16) }}
-          >
-            Loading...
-          </Text>
-        </>
-      ) : (
-        <>
-          <Text
-            className="text-gray-400"
-            style={{ fontSize: moderateScale(12) }}
-          >
-            From
-          </Text>
-          <Text
-            className="font-bold text-gray-700 mt-1"
-            style={{ fontSize: moderateScale(15) }}
-          >
-            Abdul Basit Khan
-          </Text>
-        </>
-      )}
-    </View>
-  </SafeAreaView>
+        </View>
+        <Text className="font-poppins-extrabold text-3xl tracking-widest text-primary">
+          {APP_BRAND.shortName}
+        </Text>
+        <Text className="mt-2 text-center font-poppins-bold text-lg text-ink">
+          {APP_BRAND.fullName}
+        </Text>
+        <Text className="mt-1.5 text-center font-poppins-regular text-sm text-ink-muted">
+          {APP_BRAND.tagline}
+        </Text>
+      </View>
+
+      <View className="items-center gap-2.5">
+        <ActivityIndicator size="small" color={COLORS.primary} />
+        <Text className="font-poppins-medium text-xs text-ink-muted">
+          Preparing your workspace...
+        </Text>
+      </View>
+    </SafeAreaView>
   );
-};
-
-const styles = StyleSheet.create({
-  logo: {
-    width: moderateScale(140),
-    height: moderateScale(140),
-    borderRadius: moderateScale(12),
-  },
-});
-
-export default Auth;
+}

@@ -1,461 +1,320 @@
-import { useAppDispatch } from "@/hooks/use-redux";
-import { logoutUser, setUser } from "@/redux/auth-slice/index";
-import { useGetUserDetailsFnQuery } from "@/redux/features/user-api/user-api";
-import { removeTokenFromSecureStore } from "@/utils/token";
-import { formatAmount } from "@/utils/utils";
+import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import React, { useState } from "react";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ScreenContainer } from "@/src/components/layout/ScreenContainer";
+import { AppButton } from "@/src/components/ui/AppButton";
+import { AppCard } from "@/src/components/ui/AppCard";
+import { Badge } from "@/src/components/ui/Badge";
+import { ConfirmModal } from "@/src/components/ui/ConfirmModal";
+import { ENV } from "@/src/config/env";
+import { COLORS } from "@/src/config/theme";
 import {
-  FontAwesome,
-  Ionicons,
-  MaterialCommunityIcons,
-  MaterialIcons,
-} from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
-import React, { ReactNode, useEffect, useState } from "react";
+  DeleteAccountModal,
+  InfoRow,
+} from "@/src/features/profile/ProfileComponents";
+import { useAppDispatch, useAppSelector } from "@/src/hooks/use-redux";
+import { apiSlice } from "@/src/store/api";
+import { useDeleteMyAccountMutation } from "@/src/store/endpoints/auth.api";
+import { useGetRegisteredSessionsQuery } from "@/src/store/endpoints/session.api";
+import { useGetUserDetailsQuery } from "@/src/store/endpoints/user.api";
+import { logoutState } from "@/src/store/slices/auth.slice";
 import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+  formatDate,
+  formatExactCurrency,
+  getApiErrorMessage,
+  getInitials,
+  maskAadhar,
+  maskPan,
+} from "@/src/utils/format";
+import { toast } from "@/src/utils/toast";
+import { clearToken } from "@/src/utils/token";
 
-const Profile = () => {
-  const {
-    data: userDetailsResponse,
-    isLoading,
-    refetch,
-  } = useGetUserDetailsFnQuery();
-
+export default function ProfileScreen() {
   const dispatch = useAppDispatch();
-  const router = useRouter();
-  const [refreshing, setRefreshing] = useState(false);
+  const { user: authUser } = useAppSelector((state) => state.auth);
+  const { data: userRes, isFetching, refetch } = useGetUserDetailsQuery();
+  const { data: regRes } = useGetRegisteredSessionsQuery();
+  const [deleteMyAccount, { isLoading: isDeleting }] = useDeleteMyAccountMutation();
 
-  const user = userDetailsResponse?.data;
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
-  useEffect(() => {
-    if (user) {
-      dispatch(setUser(user));
-    }
-  }, [userDetailsResponse]);
+  const profile = userRes?.data ?? authUser;
+  const bookedCount = regRes?.data?.length ?? 0;
+  const insuranceCount = profile?.insurances?.length ?? 0;
+  const investmentCount = profile?.investments?.length ?? 0;
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const openLegalLink = async (url: string) => {
     try {
-      await refetch();
-    } catch (error) {
-      console.log("Refresh Error:", error);
-    } finally {
-      setRefreshing(false);
+      await WebBrowser.openBrowserAsync(url);
+    } catch {
+      toast.error("Unable to open link", "Please try again later.");
     }
   };
 
-  const handleLogout = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Alert.alert("Logout", "Are you sure you want to logout?", [
-      {
-        text: "Cancel",
-        style: "cancel",
-        onPress: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
-      },
-      {
-        text: "Logout",
-        style: "destructive",
-        onPress: async () => {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-          try {
-            await removeTokenFromSecureStore();
-            dispatch(logoutUser());
-            router.replace("/login");
-          } catch (error: any) {
-            console.error("Error during logout:", error?.message, error?.stack);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert(
-              "Error",
-              "An error occurred while logging out. Please try again."
-            );
-          }
-        },
-      },
-    ]);
+  const performLocalLogout = async () => {
+    await clearToken();
+    dispatch(logoutState());
+    dispatch(apiSlice.util.resetApiState());
+    router.replace("/(auth)/login");
   };
 
-  const handleEditProfile = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.push("/(screens)");
-  };
-
-  const handleEditPhoto = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push("/(screens)");
-  };
-
-  if (isLoading) {
-    return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#6566fc" />
-      </View>
-    );
-  }
-
-  const getInitials = () => {
-    const firstName = user?.firstname || "";
-    const lastName = user?.lastname || "";
-    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  const handleDeleteAccount = async () => {
+    try {
+      const res = await deleteMyAccount().unwrap();
+      setShowDeleteModal(false);
+      toast.success(
+        "Account deleted",
+        res.message || "Your account and data have been removed."
+      );
+      await performLocalLogout();
+    } catch (err) {
+      toast.error("Deletion failed", getApiErrorMessage(err));
+    }
   };
 
   return (
-    <View className="flex-1 bg-gray-50">
+    <ScreenContainer>
       <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: 36, gap: 16 }}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor="#6566fc"
+            refreshing={isFetching}
+            onRefresh={() => {
+              void refetch();
+            }}
+            tintColor={COLORS.primary}
+            colors={[COLORS.primary]}
           />
         }
-        showsVerticalScrollIndicator={false}
       >
-        {/* Header with Gradient Background */}
-        <View className="bg-[#6566fc] h-48 relative mb-5">
-          <SafeAreaView>
-            <View className="flex-row justify-between items-center px-5 pt-2">
-              <Text className="text-white text-xl font-bold">Profile</Text>
-              <Pressable
-                onPress={handleLogout}
-                style={({ pressed }) => ({
-                  transform: [{ scale: pressed ? 0.9 : 1 }],
-                  opacity: pressed ? 0.8 : 1,
-                })}
-                className="bg-white/20 p-2.5 rounded-full"
-              >
-                <MaterialIcons name="logout" size={22} color="white" />
-              </Pressable>
-            </View>
-          </SafeAreaView>
+        <View className="flex-row items-center justify-between">
+          <Text className="font-poppins-bold text-2xl text-ink tracking-tight">
+            Profile
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Edit profile"
+            onPress={() => router.push("/(screens)")}
+            className="flex-row items-center gap-1.5 rounded-xl border border-indigo-border bg-primary-soft px-3.5 py-2"
+          >
+            <Ionicons name="create-outline" size={16} color={COLORS.primary} />
+            <Text className="font-poppins-bold text-xs text-primary">Edit</Text>
+          </Pressable>
         </View>
 
-        {/* Profile Card */}
-        <View className="mx-5 -mt-20">
-          <View className="bg-white rounded-3xl shadow-lg p-6">
-            {/* Profile Picture */}
-            <View className="items-center -mt-16 mb-4">
-              <View className="relative">
-                {user?.profilePic ? (
-                  <Image
-                    source={{ uri: user.profilePic }}
-                    className="w-32 h-32 rounded-full border-4 border-white"
-                    style={styles.profileImage}
-                  />
-                ) : (
-                  <View className="w-32 h-32 rounded-full bg-[#6566fc] border-4 border-white items-center justify-center">
-                    <Text className="text-white text-4xl font-bold">
-                      {getInitials()}
-                    </Text>
-                  </View>
-                )}
-                <Pressable
-                  onPress={handleEditPhoto}
-                  style={({ pressed }) => ({
-                    transform: [{ scale: pressed ? 0.9 : 1 }],
-                    opacity: pressed ? 0.8 : 1,
-                  })}
-                  className="absolute bottom-0 right-0 bg-[#6566fc] p-3 rounded-full shadow-md"
-                >
-                  <MaterialIcons name="camera-alt" size={20} color="white" />
-                </Pressable>
+        {/* Identity Card */}
+        <AppCard>
+          <View className="flex-row items-center gap-4">
+            {profile?.profilePic ? (
+              <Image
+                source={{ uri: profile.profilePic }}
+                style={{ width: 64, height: 64, borderRadius: 32 }}
+                contentFit="cover"
+              />
+            ) : (
+              <View className="h-16 w-16 items-center justify-center rounded-full bg-primary">
+                <Text className="font-poppins-bold text-xl text-white">
+                  {getInitials(profile?.firstname, profile?.lastname)}
+                </Text>
+              </View>
+            )}
+
+            <View className="flex-1">
+              <Text className="font-poppins-bold text-lg text-ink" numberOfLines={1}>
+                {profile?.firstname} {profile?.lastname}
+              </Text>
+              <Text className="font-poppins-regular text-xs text-ink-muted" numberOfLines={1}>
+                {profile?.email}
+              </Text>
+              <View className="mt-1.5">
+                <Badge
+                  label={profile?.isVerified ? "Verified Account" : "Unverified"}
+                  tone={profile?.isVerified ? "success" : "warning"}
+                  dot
+                />
               </View>
             </View>
+          </View>
 
-            {/* Name & Edit Button */}
-            <View className="items-center mb-6">
-              <Text className="text-2xl font-bold text-gray-800 capitalize">
-                {user?.firstname || "Not"} {user?.lastname || "Available"}
+          <View className="mt-4 flex-row border-t border-border pt-4">
+            <View className="flex-1 items-center border-r border-border">
+              <Text
+                className="font-poppins-bold text-lg text-ink"
+                style={{ fontVariant: ["tabular-nums"] }}
+              >
+                {bookedCount}
               </Text>
-              <Pressable
-                onPress={handleEditProfile}
-                style={({ pressed }) => ({
-                  transform: [{ scale: pressed ? 0.95 : 1 }],
-                  opacity: pressed ? 0.8 : 1,
-                })}
-                className="flex-row items-center gap-1 mt-3 bg-[#6566fc]/10 px-4 py-2 rounded-full"
-              >
-                <MaterialIcons
-                  name="mode-edit-outline"
-                  size={16}
-                  color="#6566fc"
-                />
-                <Text className="text-[#6566fc] font-semibold text-sm">
-                  Edit Profile
-                </Text>
-              </Pressable>
+              <Text className="font-poppins-regular text-[11px] text-ink-muted">
+                Bookings
+              </Text>
             </View>
-
-            {/* Stats Cards */}
-            <View className="flex-row justify-between mb-6 gap-3">
-              <Pressable
-                onPress={() =>
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-                }
-                style={({ pressed }) => ({
-                  transform: [{ scale: pressed ? 0.97 : 1 }],
-                  opacity: pressed ? 0.8 : 1,
-                })}
-                className="flex-1 bg-[#6566fc]/5 p-4 rounded-2xl items-center"
+            <View className="flex-1 items-center border-r border-border">
+              <Text
+                className="font-poppins-bold text-lg text-ink"
+                style={{ fontVariant: ["tabular-nums"] }}
               >
-                <MaterialIcons name="attach-money" size={24} color="#6566fc" />
-                <Text className="text-gray-500 text-xs mt-1">Income</Text>
-                <Text className="text-gray-800 font-bold text-base mt-1">
-                  {formatAmount(user?.income || 0)}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() =>
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-                }
-                style={({ pressed }) => ({
-                  transform: [{ scale: pressed ? 0.97 : 1 }],
-                  opacity: pressed ? 0.8 : 1,
-                })}
-                className="flex-1 bg-[#6566fc]/5 p-4 rounded-2xl items-center"
-              >
-                <MaterialIcons
-                  name="account-balance-wallet"
-                  size={24}
-                  color="#6566fc"
-                />
-                <Text className="text-gray-500 text-xs mt-1">Net Worth</Text>
-                <Text className="text-gray-800 font-bold text-base mt-1">
-                  {formatAmount(user?.netWorth || 0)}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {/* Personal Information Section */}
-          <View className="bg-white rounded-3xl shadow-lg p-6 mt-5">
-            <Text className="text-lg font-bold text-gray-800 mb-4">
-              Personal Information
-            </Text>
-
-            <InfoRow
-              icon={
-                <MaterialCommunityIcons
-                  size={22}
-                  name="email"
-                  color="#6566fc"
-                />
-              }
-              label="Email"
-              value={user?.email || "Not Available"}
-            />
-            <InfoRow
-              icon={
-                <FontAwesome size={22} name="birthday-cake" color="#6566fc" />
-              }
-              label="Date of Birth"
-              value={user?.dob ? user.dob.split("T")[0] : "Not Provided"}
-            />
-            <InfoRow
-              icon={<Ionicons name="male-female" size={22} color="#6566fc" />}
-              label="Gender"
-              value={user?.gender || "Not Available"}
-            />
-            <InfoRow
-              icon={
-                <Ionicons name="location-sharp" size={22} color="#6566fc" />
-              }
-              label="Address"
-              value={user?.address || "Not Available"}
-              isLast
-            />
-          </View>
-
-          {/* Documents Section */}
-          <View className="bg-white rounded-3xl shadow-lg p-6 mt-5">
-            <Text className="text-lg font-bold text-gray-800 mb-4">
-              Documents
-            </Text>
-
-            <InfoRow
-              icon={<Ionicons name="document-text" size={22} color="#6566fc" />}
-              label="Aadhar Number"
-              value={user?.aadharCard || "Not Available"}
-            />
-            <InfoRow
-              icon={<Ionicons name="card" size={22} color="#6566fc" />}
-              label="PAN Card"
-              value={user?.panCard || "Not Available"}
-              isLast
-            />
-          </View>
-
-          {/* Insurances Section */}
-          <View className="bg-white rounded-3xl shadow-lg p-6 mt-5">
-            <View className="flex-row items-center justify-between mb-4">
-              <Text className="text-lg font-bold text-gray-800">
+                {insuranceCount}
+              </Text>
+              <Text className="font-poppins-regular text-[11px] text-ink-muted">
                 Insurances
               </Text>
-              <View className="bg-[#6566fc]/10 px-3 py-1 rounded-full">
-                <Text className="text-[#6566fc] font-semibold text-xs">
-                  {user?.insurances?.length || 0}
-                </Text>
-              </View>
             </View>
-
-            {user?.insurances?.length === 0 ? (
-              <View className="py-8 items-center">
-                <MaterialCommunityIcons
-                  name="shield-off"
-                  size={48}
-                  color="#d1d5db"
-                />
-                <Text className="text-gray-400 mt-2">No insurances added</Text>
-              </View>
-            ) : (
-              <View className="gap-3">
-                {user?.insurances?.map((ins, index) => (
-                  <Pressable
-                    key={index}
-                    onPress={() =>
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-                    }
-                    style={({ pressed }) => ({
-                      transform: [{ scale: pressed ? 0.98 : 1 }],
-                      opacity: pressed ? 0.8 : 1,
-                    })}
-                    className="bg-[#6566fc]/5 p-4 rounded-xl flex-row justify-between items-center"
-                  >
-                    <View className="flex-row items-center gap-3 flex-1">
-                      <View className="bg-[#6566fc] w-10 h-10 rounded-full items-center justify-center">
-                        <Text className="text-white font-bold">
-                          {index + 1}
-                        </Text>
-                      </View>
-                      <View className="flex-1">
-                        <Text className="text-gray-800 font-semibold text-base">
-                          {ins.type}
-                        </Text>
-                        <Text className="text-gray-500 text-sm mt-0.5">
-                          {ins.companyName}
-                        </Text>
-                      </View>
-                    </View>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={20}
-                      color="#9ca3af"
-                    />
-                  </Pressable>
-                ))}
-              </View>
-            )}
-          </View>
-
-          {/* Investments Section */}
-          <View className="bg-white rounded-3xl shadow-lg p-6 mt-5 mb-8">
-            <View className="flex-row items-center justify-between mb-4">
-              <Text className="text-lg font-bold text-gray-800">
+            <View className="flex-1 items-center">
+              <Text
+                className="font-poppins-bold text-lg text-ink"
+                style={{ fontVariant: ["tabular-nums"] }}
+              >
+                {investmentCount}
+              </Text>
+              <Text className="font-poppins-regular text-[11px] text-ink-muted">
                 Investments
               </Text>
-              <View className="bg-[#6566fc]/10 px-3 py-1 rounded-full">
-                <Text className="text-[#6566fc] font-semibold text-xs">
-                  {user?.investments?.length || 0}
-                </Text>
-              </View>
             </View>
-
-            {user?.investments?.length === 0 ? (
-              <View className="py-8 items-center">
-                <MaterialIcons name="trending-up" size={48} color="#d1d5db" />
-                <Text className="text-gray-400 mt-2">No investments added</Text>
-              </View>
-            ) : (
-              <View className="gap-3">
-                {user?.investments?.map((inv, index) => (
-                  <Pressable
-                    key={index}
-                    onPress={() =>
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-                    }
-                    style={({ pressed }) => ({
-                      transform: [{ scale: pressed ? 0.98 : 1 }],
-                      opacity: pressed ? 0.8 : 1,
-                    })}
-                    className="bg-[#6566fc]/5 p-4 rounded-xl flex-row justify-between items-center"
-                  >
-                    <View className="flex-row items-center gap-3 flex-1">
-                      <View className="bg-[#6566fc] w-10 h-10 rounded-full items-center justify-center">
-                        <Text className="text-white font-bold">
-                          {index + 1}
-                        </Text>
-                      </View>
-                      <Text className="text-gray-800 font-semibold text-base flex-1">
-                        {inv.investmentType}
-                      </Text>
-                    </View>
-                    <Text className="text-[#6566fc] font-bold text-base">
-                      {formatAmount(inv.amount || 0)}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
           </View>
+        </AppCard>
+
+        {/* Personal Details */}
+        <AppCard>
+          <Text className="mb-1 font-poppins-bold text-sm text-ink">
+            Personal Details
+          </Text>
+          <InfoRow icon="call-outline" label="Phone" value={profile?.phone || "Not provided"} tabular />
+          <InfoRow
+            icon="calendar-outline"
+            label="Date of Birth"
+            value={profile?.dob ? formatDate(profile.dob, "dd MMM yyyy") : "Not provided"}
+            tabular
+          />
+          <InfoRow icon="person-outline" label="Gender" value={profile?.gender || "Not provided"} />
+          <InfoRow icon="briefcase-outline" label="Occupation" value={profile?.occupation || "Not provided"} />
+          <InfoRow
+            icon="location-outline"
+            label="Location"
+            value={
+              [profile?.city, profile?.country].filter(Boolean).join(", ") || "Not provided"
+            }
+          />
+        </AppCard>
+
+        {/* Financial Summary & Masked Optional IDs */}
+        <AppCard>
+          <Text className="mb-1 font-poppins-bold text-sm text-ink">
+            Financial Profile
+          </Text>
+          <InfoRow
+            icon="cash-outline"
+            label="Annual Income"
+            value={profile?.income ? formatExactCurrency(profile.income) : "Not provided"}
+            tabular
+          />
+          <InfoRow
+            icon="wallet-outline"
+            label="Net Worth"
+            value={profile?.netWorth ? formatExactCurrency(profile.netWorth) : "Not provided"}
+            tabular
+          />
+          <InfoRow
+            icon="shield-checkmark-outline"
+            label="Aadhar (optional, masked)"
+            value={maskAadhar(profile?.aadharCard)}
+            tabular
+          />
+          <InfoRow
+            icon="card-outline"
+            label="PAN (optional, masked)"
+            value={maskPan(profile?.panCard)}
+            tabular
+          />
+        </AppCard>
+
+        {/* Legal & Support (Play Store Compliance) */}
+        <AppCard padded={false} className="overflow-hidden">
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => openLegalLink(ENV.PRIVACY_URL)}
+            className="flex-row items-center justify-between border-b border-border px-4 py-3.5"
+          >
+            <View className="flex-row items-center gap-3">
+              <Ionicons name="shield-outline" size={19} color={COLORS.primary} />
+              <Text className="font-poppins-medium text-sm text-ink">
+                Privacy Policy
+              </Text>
+            </View>
+            <Ionicons name="open-outline" size={16} color={COLORS.inkMuted} />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => openLegalLink(ENV.TERMS_URL)}
+            className="flex-row items-center justify-between border-b border-border px-4 py-3.5"
+          >
+            <View className="flex-row items-center gap-3">
+              <Ionicons name="document-text-outline" size={19} color={COLORS.primary} />
+              <Text className="font-poppins-medium text-sm text-ink">
+                Terms of Service
+              </Text>
+            </View>
+            <Ionicons name="open-outline" size={16} color={COLORS.inkMuted} />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/(auth)/terms_agree")}
+            className="flex-row items-center justify-between px-4 py-3.5"
+          >
+            <View className="flex-row items-center gap-3">
+              <Ionicons name="information-circle-outline" size={19} color={COLORS.primary} />
+              <Text className="font-poppins-medium text-sm text-ink">
+                About A.F.E & Data Rights
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.inkMuted} />
+          </Pressable>
+        </AppCard>
+
+        {/* Account Actions */}
+        <View className="gap-3 pt-1">
+          <AppButton
+            label="Sign Out"
+            variant="outline"
+            leftIcon={<Ionicons name="log-out-outline" size={18} color={COLORS.ink} />}
+            onPress={() => setShowLogoutModal(true)}
+            fullWidth
+          />
+          <AppButton
+            label="Delete Account"
+            variant="danger"
+            leftIcon={<Ionicons name="trash-outline" size={18} color="#FFFFFF" />}
+            onPress={() => setShowDeleteModal(true)}
+            fullWidth
+          />
         </View>
       </ScrollView>
-    </View>
+
+      <ConfirmModal
+        visible={showLogoutModal}
+        title="Sign out?"
+        description="You will need to sign in again with your email and password to access your workshops."
+        confirmLabel="Sign Out"
+        cancelLabel="Cancel"
+        onConfirm={async () => {
+          setShowLogoutModal(false);
+          await performLocalLogout();
+        }}
+        onCancel={() => setShowLogoutModal(false)}
+      />
+
+      <DeleteAccountModal
+        visible={showDeleteModal}
+        loading={isDeleting}
+        onConfirm={handleDeleteAccount}
+        onCancel={() => setShowDeleteModal(false)}
+      />
+    </ScreenContainer>
   );
-};
-
-// Reusable Info Row Component
-const InfoRow = ({
-  icon,
-  label,
-  value,
-  isLast = false,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string;
-  isLast?: boolean;
-}) => (
-  <Pressable
-    onPress={() => Haptics.selectionAsync()}
-    style={({ pressed }) => ({
-      opacity: pressed ? 0.7 : 1,
-    })}
-    className={`flex-row items-center justify-between py-4 ${!isLast ? "border-b border-gray-100" : ""
-      }`}
-  >
-    <View className="flex-row items-center gap-3 flex-1">
-      <View className="w-10 h-10 bg-[#6566fc]/10 rounded-full items-center justify-center">
-        {icon}
-      </View>
-      <Text className="text-gray-600 font-medium flex-1">{label}</Text>
-    </View>
-    <Text className="text-gray-800 font-semibold max-w-[180px] text-right">
-      {value}
-    </Text>
-  </Pressable>
-);
-
-export default Profile;
-
-const styles = StyleSheet.create({
-  loaderContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#f9fafb",
-  },
-  profileImage: {
-    resizeMode: "cover",
-  },
-});
+}

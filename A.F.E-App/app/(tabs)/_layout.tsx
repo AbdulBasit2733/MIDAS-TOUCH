@@ -1,53 +1,82 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import React from "react";
+import { Platform } from "react-native";
+import { COLORS } from "@/src/config/theme";
 
-const MainStack = () => {
-
+export default function TabsLayout() {
   return (
-    <Tabs screenOptions={{ tabBarActiveTintColor: "#6566fc" }}>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: COLORS.primary,
+        tabBarInactiveTintColor: COLORS.inkMuted,
+        tabBarStyle: {
+          backgroundColor: COLORS.surface,
+          borderTopColor: COLORS.border,
+          borderTopWidth: 1,
+          height: Platform.OS === "ios" ? 84 : 64,
+          paddingTop: 6,
+          paddingBottom: Platform.OS === "ios" ? 26 : 8,
+        },
+        tabBarLabelStyle: {
+          fontFamily: "Poppins-Medium",
+          fontSize: 11,
+        },
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{
-          headerShown: false,
-          title: "Home",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
+          title: "Sessions",
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "calendar" : "calendar-outline"}
+              size={22}
+              color={typeof color === "string" ? color : COLORS.primary}
+            />
           ),
         }}
       />
       <Tabs.Screen
         name="tutorials"
         options={{
-          headerShown: false,
           title: "Tutorials",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="play-circle-outline" size={size} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "play-circle" : "play-circle-outline"}
+              size={22}
+              color={typeof color === "string" ? color : COLORS.primary}
+            />
           ),
         }}
       />
       <Tabs.Screen
         name="registered"
         options={{
-          headerShown: false,
-          title: "Registered",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="notifications-outline" size={size} color={color} />
+          title: "My Bookings",
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "bookmark" : "bookmark-outline"}
+              size={22}
+              color={typeof color === "string" ? color : COLORS.primary}
+            />
           ),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          headerShown: false,
           title: "Profile",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-outline" size={size} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "person" : "person-outline"}
+              size={22}
+              color={typeof color === "string" ? color : COLORS.primary}
+            />
           ),
         }}
       />
     </Tabs>
   );
-};
-
-export default MainStack;
+}

@@ -240,11 +240,11 @@ export function AdminShell({
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem render={<Link href="/profile" />}>
+                <DropdownMenuItem render={<Link href="/settings?tab=profile" />}>
                   <UserCircle className="size-4" />
                   Profile
                 </DropdownMenuItem>
-                <DropdownMenuItem render={<Link href="/settings" />}>
+                <DropdownMenuItem render={<Link href="/settings?tab=general" />}>
                   <Gear className="size-4" />
                   Settings
                 </DropdownMenuItem>

@@ -1,38 +1,19 @@
-import React from "react";
 import { Stack } from "expo-router";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import React from "react";
+import { COLORS } from "@/src/config/theme";
 
-const ScreensLayout = () => {
+export default function ScreensLayout() {
   return (
-    <GestureHandlerRootView className="flex-1">
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          animation: "slide_from_right",
-          contentStyle: {
-            backgroundColor: "#ffffff",
-          },
-        }}
-      >
-        <Stack.Screen
-          name="index"
-          options={{
-            title: "Edit Profile",
-            headerShown: false,
-            presentation: "card",
-          }}
-        />
-        <Stack.Screen
-          name="form"
-          options={{
-            title: "Register Session",
-            headerShown: false,
-            presentation: "card",
-          }}
-        />
-      </Stack>
-    </GestureHandlerRootView>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: "slide_from_right",
+        contentStyle: { backgroundColor: COLORS.canvas },
+      }}
+    >
+      <Stack.Screen name="index" />
+      <Stack.Screen name="form" />
+      <Stack.Screen name="watch_tutorial" />
+    </Stack>
   );
-};
-
-export default ScreensLayout;
+}

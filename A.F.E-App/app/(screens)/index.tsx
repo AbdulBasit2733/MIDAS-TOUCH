@@ -1,1044 +1,520 @@
-import { useUpdateUserDetailsFnMutation } from "@/redux/features/user-api/user-api";
-import { Insurance, Investment, USER_PROPS } from "@/redux/features/user-api/types";
-import {
-  AntDesign,
-  FontAwesome,
-  Ionicons,
-  MaterialCommunityIcons,
-  MaterialIcons,
-} from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
+import DateTimePicker from "@react-native-community/datetimepicker";
+import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
-import React, { useState, useEffect } from "react";
+import { router } from "expo-router";
+import React, { useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
-  Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import DateTimePicker from "@react-native-community/datetimepicker";
-import { useAppDispatch, useAppSelector } from "@/hooks/use-redux";
-import { getInitials } from "@/utils/common-helpers";
-import { setUser } from "@/redux/auth-slice";
+import { ScreenContainer } from "@/src/components/layout/ScreenContainer";
+import { SectionHeader } from "@/src/components/layout/SectionHeader";
+import { AppButton } from "@/src/components/ui/AppButton";
+import { AppCard } from "@/src/components/ui/AppCard";
+import { AppInput } from "@/src/components/ui/AppInput";
+import { ChipGroup, type ChipOption } from "@/src/components/ui/ChipGroup";
+import { COLORS } from "@/src/config/theme";
+import {
+  InsuranceEditorModal,
+  InvestmentEditorModal,
+} from "@/src/features/sessions/PortfolioEditors";
+import { useAppDispatch, useAppSelector } from "@/src/hooks/use-redux";
+import { useUpdateUserDetailsMutation } from "@/src/store/endpoints/user.api";
+import { setUser } from "@/src/store/slices/auth.slice";
+import type { Gender, Insurance, Investment } from "@/src/types/user";
+import {
+  formatDate,
+  formatExactCurrency,
+  getApiErrorMessage,
+  getInitials,
+} from "@/src/utils/format";
+import { toast } from "@/src/utils/toast";
+import { isValidHttpUrl, REGEX } from "@/src/utils/validation";
 
-const EditProfile = () => {
+const GENDER_OPTIONS: ChipOption<Gender>[] = [
+  { label: "Male", value: "Male" },
+  { label: "Female", value: "Female" },
+  { label: "Other", value: "Other" },
+];
+
+export default function EditProfileScreen() {
+  const dispatch = useAppDispatch();
   const { user } = useAppSelector((state) => state.auth);
-  const router = useRouter();
-  const [updateUserDetails, { isLoading, isSuccess, isError, error }] =
-    useUpdateUserDetailsFnMutation();
+  const [updateUserDetails, { isLoading }] = useUpdateUserDetailsMutation();
 
-  // Form State
-  const [formData, setFormData] = useState<USER_PROPS>({
-    firstname: user?.firstname || "",
-    lastname: user?.lastname || "",
-    email: user?.email || "",
-    phone: user?.phone || "",
-    dob: user?.dob || "",
-    gender: user?.gender || "",
-    address: user?.address || "",
-    city: user?.city || "",
-    country: user?.country || "",
-    occupation: user?.occupation || "",
-    income: user?.income || 0,
-    netWorth: user?.netWorth || 0,
-    aadharCard: user?.aadharCard || "",
-    panCard: user?.panCard || "",
-    insurances: user?.insurances || [],
-    investments: user?.investments || [],
-    profilePic: user?.profilePic || "",
-  });
-
-  const [profileImage, setProfileImage] = useState<string | null>(
-    user?.profilePic || null
-  );
+  const [firstname, setFirstname] = useState(user?.firstname ?? "");
+  const [lastname, setLastname] = useState(user?.lastname ?? "");
+  const [phone, setPhone] = useState(user?.phone ?? "");
+  const [dob, setDob] = useState(user?.dob ?? "");
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(
-    user?.dob ? new Date(user.dob) : new Date()
+  const [gender, setGender] = useState<Gender>(
+    user?.gender === "Female" || user?.gender === "Other" ? user.gender : "Male"
   );
+  const [occupation, setOccupation] = useState(user?.occupation ?? "");
+  const [address, setAddress] = useState(user?.address ?? "");
+  const [city, setCity] = useState(user?.city ?? "");
+  const [country, setCountry] = useState(user?.country ?? "");
+  const [income, setIncome] = useState(user?.income ? String(user.income) : "0");
+  const [netWorth, setNetWorth] = useState(user?.netWorth ? String(user.netWorth) : "0");
+  const [aadharCard, setAadharCard] = useState(user?.aadharCard ?? "");
+  const [panCard, setPanCard] = useState(user?.panCard ?? "");
+  const [previewPic, setPreviewPic] = useState<string | null>(user?.profilePic || null);
+  const [insurances, setInsurances] = useState<Insurance[]>(user?.insurances ?? []);
+  const [investments, setInvestments] = useState<Investment[]>(user?.investments ?? []);
 
-  const [showInsuranceModal, setShowInsuranceModal] = useState(false);
-  const [currentInsurance, setCurrentInsurance] = useState<Insurance>({
+  const [insuranceModalOpen, setInsuranceModalOpen] = useState(false);
+  const [editingInsuranceIdx, setEditingInsuranceIdx] = useState<number | null>(null);
+  const [draftInsurance, setDraftInsurance] = useState<Insurance>({
     type: "",
     companyName: "",
   });
-  const [editingInsuranceIndex, setEditingInsuranceIndex] = useState<number | null>(null);
 
-  const [showInvestmentModal, setShowInvestmentModal] = useState(false);
-  const [currentInvestment, setCurrentInvestment] = useState<Investment>({
+  const [investmentModalOpen, setInvestmentModalOpen] = useState(false);
+  const [editingInvestmentIdx, setEditingInvestmentIdx] = useState<number | null>(null);
+  const [draftInvestment, setDraftInvestment] = useState<Investment>({
     investmentType: "",
     amount: 0,
   });
-  const [editingInvestmentIndex, setEditingInvestmentIndex] = useState<number | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== "granted") {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        Alert.alert(
-          "Permission Required",
-          "Sorry, we need camera roll permissions to upload profile pictures."
-        );
-      }
-    })();
-  }, []);
-
-  useEffect(() => {
-    if (isSuccess) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert("Success", "Profile updated successfully!", [
-        {
-          text: "OK",
-          onPress: () => router.back(),
-        },
-      ]);
-    }
-    if (isError) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(
-        "Error",
-        error?.data?.message || "Failed to update profile. Please try again."
-      );
-    }
-  }, [isSuccess, isError]);
-
-  const pickImage = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  /** Uses Android System Photo Picker — no READ_MEDIA_IMAGES permission required. */
+  const pickFromLibrary = async () => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.8,
       });
-
-      if (!result.canceled) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setProfileImage(result.assets[0].uri);
-        setFormData({ ...formData, profilePic: result.assets[0].uri });
+      if (!result.canceled && result.assets[0]?.uri) {
+        setPreviewPic(result.assets[0].uri);
+        toast.info(
+          "Local photo selected",
+          "Cloud avatar upload will sync once image hosting is enabled."
+        );
       }
-    } catch (error) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Error", "Failed to pick image. Please try again.");
+    } catch {
+      toast.error("Picker failed", "Could not open the photo picker.");
     }
   };
 
-  const takePhoto = async () => {
+  const handleSave = async () => {
+    if (firstname.trim().length < 2 || lastname.trim().length < 2) {
+      toast.error("Invalid name", "First and last name must be at least 2 characters.");
+      return;
+    }
+    const cleanPhone = phone.replace(/\D/g, "");
+    if (cleanPhone && !REGEX.phone.test(cleanPhone)) {
+      toast.error("Invalid phone", "Phone number must be 10 digits.");
+      return;
+    }
+    const cleanAadhar = aadharCard.trim();
+    if (cleanAadhar && !REGEX.aadhar.test(cleanAadhar)) {
+      toast.error("Invalid Aadhar", "Leave blank or enter exactly 12 digits.");
+      return;
+    }
+    const cleanPan = panCard.trim().toUpperCase();
+    if (cleanPan && !REGEX.pan.test(cleanPan)) {
+      toast.error("Invalid PAN", "Leave blank or enter a valid 10-character PAN.");
+      return;
+    }
+
     try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== "granted") {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        Alert.alert("Permission Required", "Camera permission is required.");
-        return;
+      const payload = {
+        firstname: firstname.trim(),
+        lastname: lastname.trim(),
+        phone: cleanPhone,
+        dob: dob || undefined,
+        gender,
+        occupation: occupation.trim(),
+        address: address.trim(),
+        city: city.trim(),
+        country: country.trim(),
+        income: Number.parseFloat(income || "0") || 0,
+        netWorth: Number.parseFloat(netWorth || "0") || 0,
+        aadharCard: cleanAadhar || null,
+        panCard: cleanPan || null,
+        profilePic: isValidHttpUrl(previewPic) ? previewPic! : undefined,
+        insurances: insurances.map(({ type, companyName }) => ({ type, companyName })),
+        investments: investments.map(({ investmentType, amount }) => ({
+          investmentType,
+          amount,
+        })),
+      };
+
+      const res = await updateUserDetails(payload).unwrap();
+      if (res.data) {
+        dispatch(setUser(res.data));
       }
-
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      const result = await ImagePicker.launchCameraAsync({
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
-
-      if (!result.canceled) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setProfileImage(result.assets[0].uri);
-        setFormData({ ...formData, profilePic: result.assets[0].uri });
-      }
-    } catch (error) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Error", "Failed to take photo. Please try again.");
-    }
-  };
-
-  const showImageOptions = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert("Profile Picture", "Choose an option", [
-      {
-        text: "Take Photo",
-        onPress: takePhoto,
-      },
-      {
-        text: "Choose from Gallery",
-        onPress: pickImage,
-      },
-      {
-        text: "Remove Photo",
-        onPress: () => {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-          setProfileImage(null);
-          setFormData({ ...formData, profilePic: "" });
-        },
-        style: "destructive",
-      },
-      {
-        text: "Cancel",
-        style: "cancel",
-        onPress: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
-      },
-    ]);
-  };
-
-  const handleDateChange = (event: any, selectedDate?: Date) => {
-    setShowDatePicker(false);
-    if (selectedDate) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setSelectedDate(selectedDate);
-      setFormData({
-        ...formData,
-        dob: selectedDate.toISOString().split("T")[0],
-      });
-    }
-  };
-
-  const openInsuranceModal = (insurance?: Insurance, index?: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (insurance && index !== undefined) {
-      setCurrentInsurance(insurance);
-      setEditingInsuranceIndex(index);
-    } else {
-      setCurrentInsurance({ type: "", companyName: "" });
-      setEditingInsuranceIndex(null);
-    }
-    setShowInsuranceModal(true);
-  };
-
-  const saveInsurance = () => {
-    if (!currentInsurance.type || !currentInsurance.companyName) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      Alert.alert("Validation Error", "Please fill all insurance fields.");
-      return;
-    }
-
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const updatedInsurances = [...formData.insurances];
-    if (editingInsuranceIndex !== null) {
-      updatedInsurances[editingInsuranceIndex] = currentInsurance;
-    } else {
-      updatedInsurances.push(currentInsurance);
-    }
-
-    setFormData({ ...formData, insurances: updatedInsurances });
-    setShowInsuranceModal(false);
-    setCurrentInsurance({ type: "", companyName: "" });
-    setEditingInsuranceIndex(null);
-  };
-
-  const deleteInsurance = (index: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Alert.alert(
-      "Delete Insurance",
-      "Are you sure you want to delete this insurance?",
-      [
-        { 
-          text: "Cancel", 
-          style: "cancel",
-          onPress: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
-        },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            const updatedInsurances = formData.insurances.filter((_, i) => i !== index);
-            setFormData({ ...formData, insurances: updatedInsurances });
-          },
-        },
-      ]
-    );
-  };
-
-  const openInvestmentModal = (investment?: Investment, index?: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (investment && index !== undefined) {
-      setCurrentInvestment(investment);
-      setEditingInvestmentIndex(index);
-    } else {
-      setCurrentInvestment({ investmentType: "", amount: 0 });
-      setEditingInvestmentIndex(null);
-    }
-    setShowInvestmentModal(true);
-  };
-
-  const saveInvestment = () => {
-    if (!currentInvestment.investmentType || (currentInvestment?.amount ?? 0) < 0) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      Alert.alert("Validation Error", "Please fill all investment fields with valid data.");
-      return;
-    }
-
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const updatedInvestments = [...formData.investments];
-    if (editingInvestmentIndex !== null) {
-      updatedInvestments[editingInvestmentIndex] = currentInvestment;
-    } else {
-      updatedInvestments.push(currentInvestment);
-    }
-
-    setFormData({ ...formData, investments: updatedInvestments });
-    setShowInvestmentModal(false);
-    setCurrentInvestment({ investmentType: "", amount: 0 });
-    setEditingInvestmentIndex(null);
-  };
-
-  const deleteInvestment = (index: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Alert.alert(
-      "Delete Investment",
-      "Are you sure you want to delete this investment?",
-      [
-        { 
-          text: "Cancel", 
-          style: "cancel",
-          onPress: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
-        },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            const updatedInvestments = formData.investments.filter((_, i) => i !== index);
-            setFormData({ ...formData, investments: updatedInvestments });
-          },
-        },
-      ]
-    );
-  };
-
-  const handleSubmit = async () => {
-    if (!formData.firstname || !formData.lastname) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      Alert.alert("Validation Error", "First name and last name are required.");
-      return;
-    }
-
-    if (!formData.email) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      Alert.alert("Validation Error", "Email is required.");
-      return;
-    }
-
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    try {
-      await updateUserDetails({ formData }).unwrap();
+      toast.success("Profile updated", "Your changes have been saved.");
+      router.back();
     } catch (err) {
-      console.error("Failed to update profile:", err);
+      toast.error("Update failed", getApiErrorMessage(err));
     }
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
+    <ScreenContainer>
+      <SectionHeader title="Edit Profile" onBack={() => router.back()} />
+
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1"
       >
-        {/* Header */}
-        <View className="bg-white px-5 py-4 flex-row items-center justify-between border-b border-gray-100">
-          <Pressable 
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.back();
-            }}
-            style={({ pressed }) => ({
-              transform: [{ scale: pressed ? 0.9 : 1 }],
-              opacity: pressed ? 0.7 : 1,
-            })}
-            className="p-2"
-          >
-            <Ionicons name="arrow-back" size={24} color="#1f2937" />
-          </Pressable>
-          <Text className="text-xl font-bold text-gray-800">Edit Profile</Text>
-          <View className="w-10" />
-        </View>
-
-        <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
-          {/* Profile Picture Section */}
-          <View className="bg-white py-8 items-center border-b border-gray-100">
-            <Pressable 
-              onPress={showImageOptions}
-              style={({ pressed }) => ({
-                transform: [{ scale: pressed ? 0.95 : 1 }],
-                opacity: pressed ? 0.8 : 1,
-              })}
+        <ScrollView
+          contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 40 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View className="items-center py-2">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change profile picture"
+              onPress={pickFromLibrary}
               className="relative"
             >
-              {profileImage ? (
+              {previewPic ? (
                 <Image
-                  source={{ uri: profileImage }}
-                  className="w-32 h-32 rounded-full"
-                  style={styles.profileImage}
+                  source={{ uri: previewPic }}
+                  style={{ width: 92, height: 92, borderRadius: 46 }}
+                  contentFit="cover"
                 />
               ) : (
-                <View className="w-32 h-32 rounded-full bg-[#6566fc] items-center justify-center">
-                  <Text className="text-white text-4xl font-bold">
-                    {getInitials({
-                      firstname: formData?.firstname,
-                      lastname: formData?.lastname,
-                    })}
+                <View className="h-[92px] w-[92px] items-center justify-center rounded-full bg-primary">
+                  <Text className="font-poppins-bold text-2xl text-white">
+                    {getInitials(firstname, lastname)}
                   </Text>
                 </View>
               )}
-              <View className="absolute bottom-0 right-0 bg-[#6566fc] p-3 rounded-full border-4 border-white">
-                <MaterialIcons name="camera-alt" size={20} color="white" />
+              <View className="absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-full border-2 border-canvas bg-primary">
+                <Ionicons name="camera" size={14} color="#FFFFFF" />
               </View>
             </Pressable>
-            <Text className="text-gray-500 text-sm mt-3">
-              Tap to change profile picture
+            <Text className="mt-2 font-poppins-regular text-xs text-ink-muted">
+              Uses Android System Photo Picker
             </Text>
           </View>
 
-          <View className="px-5 py-6">
-            {/* Personal Information */}
-            <Text className="text-lg font-bold text-gray-800 mb-4">
+          <AppCard className="gap-3.5">
+            <Text className="font-poppins-bold text-sm text-ink">
               Personal Information
             </Text>
-
-            <View className="gap-4">
-              <View className="flex-row gap-3">
-                <View className="flex-1">
-                  <InputField
-                  isEditable={true}
-                    label="First Name"
-                    value={formData.firstname}
-                    onChangeText={(text) =>
-                      setFormData({ ...formData, firstname: text })
-                    }
-                    placeholder="Enter first name"
-                    icon={
-                      <MaterialIcons name="person" size={20} color="#6566fc" />
-                    }
-                  />
-                </View>
-                <View className="flex-1">
-                  <InputField
-                  isEditable={true}
-                    label="Last Name"
-                    value={formData.lastname}
-                    onChangeText={(text) =>
-                      setFormData({ ...formData, lastname: text })
-                    }
-                    placeholder="Enter last name"
-                    icon={
-                      <MaterialIcons name="person" size={20} color="#6566fc" />
-                    }
-                  />
-                </View>
+            <View className="flex-row gap-3">
+              <View className="flex-1">
+                <AppInput label="First Name" value={firstname} onChangeText={setFirstname} />
               </View>
-
-              <InputField
-              isEditable={false}
-                label="Email"
-                value={formData.email}
-                
-                onChangeText={(text) =>
-                  setFormData({ ...formData, email: text })
-                }
-                placeholder="Enter email"
-                keyboardType="email-address"
-                icon={
-                  <MaterialCommunityIcons
-                    name="email"
-                    size={20}
-                    color="#6566fc"
-                  />
-                }
-              />
-
-              <InputField
-              isEditable={true}
-                label="Phone"
-                value={formData.phone}
-                onChangeText={(text) =>
-                  setFormData({ ...formData, phone: text })
-                }
-                placeholder="Enter phone number"
-                keyboardType="phone-pad"
-                icon={<MaterialIcons name="phone" size={20} color="#6566fc" />}
-              />
-
-              {/* Date of Birth */}
-              <View>
-                <Text className="text-gray-700 font-semibold mb-2">
-                  Date of Birth
-                </Text>
-                <Pressable
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setShowDatePicker(true);
-                  }}
-                  style={({ pressed }) => ({
-                    opacity: pressed ? 0.7 : 1,
-                  })}
-                  className="bg-white border border-gray-200 rounded-xl px-4 py-4 flex-row items-center"
-                >
-                  <FontAwesome name="birthday-cake" size={20} color="#6566fc" />
-                  <Text className="flex-1 ml-3 text-gray-800">
-                    {formData.dob
-                      ? new Date(formData.dob).toLocaleDateString()
-                      : "Select date of birth"}
+              <View className="flex-1">
+                <AppInput label="Last Name" value={lastname} onChangeText={setLastname} />
+              </View>
+            </View>
+            <AppInput
+              label="Email"
+              value={user?.email ?? ""}
+              editable={false}
+              leftIcon="mail-outline"
+            />
+            <AppInput
+              label="Phone"
+              value={phone}
+              onChangeText={setPhone}
+              keyboardType="phone-pad"
+              maxLength={10}
+              leftIcon="call-outline"
+            />
+            <View className="gap-1.5">
+              <Text className="text-xs font-poppins-medium text-ink-secondary tracking-wide">
+                Date of Birth
+              </Text>
+              <Pressable
+                onPress={() => setShowDatePicker(true)}
+                className="min-h-[48px] flex-row items-center justify-between rounded-xl border border-border bg-surface px-3.5"
+              >
+                <View className="flex-row items-center gap-2.5">
+                  <Ionicons name="calendar-outline" size={18} color={COLORS.primary} />
+                  <Text className="font-poppins-regular text-sm text-ink">
+                    {dob ? formatDate(dob, "dd MMM yyyy") : "Select date"}
                   </Text>
-                  <Ionicons name="calendar" size={20} color="#9ca3af" />
-                </Pressable>
-              </View>
+                </View>
+                <Ionicons name="chevron-down" size={16} color={COLORS.inkMuted} />
+              </Pressable>
+            </View>
+            {showDatePicker ? (
+              <DateTimePicker
+                value={dob ? new Date(dob) : new Date(1995, 0, 1)}
+                mode="date"
+                maximumDate={new Date()}
+                onChange={(_e, picked) => {
+                  setShowDatePicker(Platform.OS === "ios");
+                  if (picked) setDob(picked.toISOString().split("T")[0]);
+                }}
+              />
+            ) : null}
+            <ChipGroup
+              label="Gender"
+              options={GENDER_OPTIONS}
+              value={gender}
+              onChange={setGender}
+              equalWidth
+            />
+            <AppInput
+              label="Occupation"
+              value={occupation}
+              onChangeText={setOccupation}
+              leftIcon="briefcase-outline"
+            />
+          </AppCard>
 
-              {showDatePicker && (
-                <DateTimePicker
-                  value={selectedDate}
-                  mode="date"
-                  display="default"
-                  onChange={handleDateChange}
-                  maximumDate={new Date()}
+          <AppCard className="gap-3.5">
+            <Text className="font-poppins-bold text-sm text-ink">Address</Text>
+            <AppInput
+              label="Street Address"
+              value={address}
+              onChangeText={setAddress}
+              multiline
+              leftIcon="location-outline"
+            />
+            <View className="flex-row gap-3">
+              <View className="flex-1">
+                <AppInput label="City" value={city} onChangeText={setCity} />
+              </View>
+              <View className="flex-1">
+                <AppInput label="Country" value={country} onChangeText={setCountry} />
+              </View>
+            </View>
+          </AppCard>
+
+          <AppCard className="gap-3.5">
+            <Text className="font-poppins-bold text-sm text-ink">
+              Financial & Optional Documents
+            </Text>
+            <View className="flex-row gap-3">
+              <View className="flex-1">
+                <AppInput
+                  label="Annual Income (₹)"
+                  value={income}
+                  onChangeText={setIncome}
+                  keyboardType="numeric"
                 />
-              )}
+              </View>
+              <View className="flex-1">
+                <AppInput
+                  label="Net Worth (₹)"
+                  value={netWorth}
+                  onChangeText={setNetWorth}
+                  keyboardType="numeric"
+                />
+              </View>
+            </View>
+            <AppInput
+              label="Aadhar Card (Optional)"
+              helperText="Encrypted on server. Leave blank if you prefer not to share."
+              value={aadharCard}
+              onChangeText={setAadharCard}
+              keyboardType="numeric"
+              maxLength={12}
+              leftIcon="shield-checkmark-outline"
+            />
+            <AppInput
+              label="PAN Card (Optional)"
+              helperText="Encrypted on server. Leave blank if you prefer not to share."
+              value={panCard}
+              onChangeText={(t) => setPanCard(t.toUpperCase())}
+              autoCapitalize="characters"
+              maxLength={10}
+              leftIcon="card-outline"
+            />
+          </AppCard>
 
-              {/* Gender Selection */}
-              <View>
-                <Text className="text-gray-700 font-semibold mb-2">Gender</Text>
-                <View className="flex-row gap-3">
-                  {["Male", "Female", "Other"].map((gender) => (
-                    <Pressable
-                      key={gender}
-                      onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                        setFormData({ ...formData, gender });
-                      }}
-                      style={({ pressed }) => ({
-                        transform: [{ scale: pressed ? 0.97 : 1 }],
-                        opacity: pressed ? 0.8 : 1,
-                      })}
-                      className={`flex-1 py-3 rounded-xl border-2 items-center ${
-                        formData.gender === gender
-                          ? "bg-[#6566fc]/10 border-[#6566fc]"
-                          : "bg-white border-gray-200"
-                      }`}
-                    >
-                      <Text
-                        className={`font-semibold ${
-                          formData.gender === gender
-                            ? "text-[#6566fc]"
-                            : "text-gray-600"
-                        }`}
-                      >
-                        {gender}
+          <AppCard>
+            <View className="mb-3 flex-row items-center justify-between">
+              <Text className="font-poppins-bold text-sm text-ink">
+                Insurances ({insurances.length})
+              </Text>
+              <AppButton
+                label="Add"
+                size="sm"
+                variant="secondary"
+                leftIcon={<Ionicons name="add" size={16} color={COLORS.primary} />}
+                onPress={() => {
+                  setDraftInsurance({ type: "", companyName: "" });
+                  setEditingInsuranceIdx(null);
+                  setInsuranceModalOpen(true);
+                }}
+              />
+            </View>
+            {insurances.length === 0 ? (
+              <Text className="font-poppins-regular text-xs text-ink-muted">
+                No insurances added yet.
+              </Text>
+            ) : (
+              <View className="gap-2">
+                {insurances.map((item, idx) => (
+                  <View
+                    key={`${item.type}-${idx}`}
+                    className="flex-row items-center justify-between rounded-xl border border-border bg-canvas px-3.5 py-2.5"
+                  >
+                    <View className="flex-1 pr-2">
+                      <Text className="font-poppins-bold text-xs text-ink">{item.type}</Text>
+                      <Text className="font-poppins-regular text-xs text-ink-muted">
+                        {item.companyName}
                       </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-
-              <InputField
-              isEditable={true}
-                label="Occupation"
-                value={formData.occupation}
-                onChangeText={(text) =>
-                  setFormData({ ...formData, occupation: text })
-                }
-                placeholder="Enter occupation"
-                icon={<MaterialIcons name="work" size={20} color="#6566fc" />}
-              />
-            </View>
-
-            {/* Address Information */}
-            <Text className="text-lg font-bold text-gray-800 mt-8 mb-4">
-              Address Information
-            </Text>
-
-            <View className="gap-4">
-              <InputField
-              isEditable={true}
-                label="Address"
-                value={formData.address}
-                onChangeText={(text) =>
-                  setFormData({ ...formData, address: text })
-                }
-                placeholder="Enter full address"
-                multiline
-                numberOfLines={3}
-                icon={
-                  <Ionicons name="location-sharp" size={20} color="#6566fc" />
-                }
-              />
-
-              <View className="flex-row gap-3">
-                <View className="flex-1">
-                  <InputField
-                  isEditable={true}
-                    label="City"
-                    value={formData.city}
-                    onChangeText={(text) =>
-                      setFormData({ ...formData, city: text })
-                    }
-                    placeholder="Enter city"
-                    icon={
-                      <MaterialIcons
-                        name="location-city"
-                        size={20}
-                        color="#6566fc"
-                      />
-                    }
-                  />
-                </View>
-                <View className="flex-1">
-                  <InputField
-                  isEditable={true}
-                    label="Country"
-                    value={formData.country}
-                    onChangeText={(text) =>
-                      setFormData({ ...formData, country: text })
-                    }
-                    placeholder="Enter country"
-                    icon={<FontAwesome name="flag" size={18} color="#6566fc" />}
-                  />
-                </View>
-              </View>
-            </View>
-
-            {/* Financial Information */}
-            <Text className="text-lg font-bold text-gray-800 mt-8 mb-4">
-              Financial Information
-            </Text>
-
-            <View className="gap-4">
-              <InputField
-              isEditable={true}
-                label="Income"
-                value={formData.income.toString()}
-                onChangeText={(text) =>
-                  setFormData({ ...formData, income: parseFloat(text) || 0 })
-                }
-                placeholder="Enter annual income"
-                keyboardType="numeric"
-                icon={
-                  <MaterialIcons
-                    name="attach-money"
-                    size={20}
-                    color="#6566fc"
-                  />
-                }
-              />
-
-              <InputField
-              isEditable={true}
-                label="Net Worth"
-                value={formData.netWorth.toString()}
-                onChangeText={(text) =>
-                  setFormData({ ...formData, netWorth: parseFloat(text) || 0 })
-                }
-                placeholder="Enter net worth"
-                keyboardType="numeric"
-                icon={
-                  <MaterialIcons
-                    name="account-balance-wallet"
-                    size={20}
-                    color="#6566fc"
-                  />
-                }
-              />
-            </View>
-
-            {/* Document Information */}
-            <Text className="text-lg font-bold text-gray-800 mt-8 mb-4">
-              Document Information
-            </Text>
-
-            <View className="gap-4 mb-6">
-              <InputField
-              isEditable={true}
-                label="Aadhar Card"
-                value={formData.aadharCard}
-                onChangeText={(text) =>
-                  setFormData({ ...formData, aadharCard: text })
-                }
-                placeholder="Enter Aadhar number"
-                keyboardType="numeric"
-                maxLength={12}
-                icon={
-                  <Ionicons name="document-text" size={20} color="#6566fc" />
-                }
-              />
-
-              <InputField
-              isEditable={true}
-                label="PAN Card"
-                value={formData.panCard}
-                onChangeText={(text) =>
-                  setFormData({ ...formData, panCard: text.toUpperCase() })
-                }
-                placeholder="Enter PAN number"
-                maxLength={10}
-                autoCapitalize="characters"
-                icon={<Ionicons name="card" size={20} color="#6566fc" />}
-              />
-            </View>
-
-            {/* Insurances Section */}
-            <View className="mt-8">
-              <View className="flex-row items-center justify-between mb-4">
-                <Text className="text-lg font-bold text-gray-800">Insurances</Text>
-                <Pressable
-                  onPress={() => openInsuranceModal()}
-                  style={({ pressed }) => ({
-                    transform: [{ scale: pressed ? 0.95 : 1 }],
-                    opacity: pressed ? 0.8 : 1,
-                  })}
-                  className="bg-[#6566fc] px-4 py-2 rounded-full flex-row items-center gap-2"
-                >
-                  <AntDesign name="plus" size={16} color="white" />
-                  <Text className="text-white font-semibold">Add</Text>
-                </Pressable>
-              </View>
-
-              {formData.insurances.length === 0 ? (
-                <View className="bg-white rounded-xl p-6 items-center border border-dashed border-gray-300">
-                  <MaterialCommunityIcons name="shield-off" size={48} color="#d1d5db" />
-                  <Text className="text-gray-400 mt-2">No insurances added</Text>
-                </View>
-              ) : (
-                <View className="gap-3">
-                  {formData.insurances.map((insurance, index) => (
-                    <View
-                      key={index}
-                      className="bg-white rounded-xl p-4 flex-row items-center justify-between shadow-sm"
-                    >
-                      <View className="flex-1">
-                        <Text className="text-gray-800 font-bold text-base">
-                          {insurance.type}
-                        </Text>
-                        <Text className="text-gray-500 text-sm mt-1">
-                          {insurance.companyName}
-                        </Text>
-                      </View>
-                      <View className="flex-row gap-2">
-                        <Pressable
-                          onPress={() => openInsuranceModal(insurance, index)}
-                          style={({ pressed }) => ({
-                            transform: [{ scale: pressed ? 0.9 : 1 }],
-                            opacity: pressed ? 0.7 : 1,
-                          })}
-                          className="bg-[#6566fc]/10 p-2 rounded-lg"
-                        >
-                          <MaterialIcons name="edit" size={20} color="#6566fc" />
-                        </Pressable>
-                        <Pressable
-                          onPress={() => deleteInsurance(index)}
-                          style={({ pressed }) => ({
-                            transform: [{ scale: pressed ? 0.9 : 1 }],
-                            opacity: pressed ? 0.7 : 1,
-                          })}
-                          className="bg-red-50 p-2 rounded-lg"
-                        >
-                          <MaterialIcons name="delete" size={20} color="#ef4444" />
-                        </Pressable>
-                      </View>
                     </View>
-                  ))}
-                </View>
-              )}
-            </View>
-
-            {/* Investments Section */}
-            <View className="mt-8">
-              <View className="flex-row items-center justify-between mb-4">
-                <Text className="text-lg font-bold text-gray-800">Investments</Text>
-                <Pressable
-                  onPress={() => openInvestmentModal()}
-                  style={({ pressed }) => ({
-                    transform: [{ scale: pressed ? 0.95 : 1 }],
-                    opacity: pressed ? 0.8 : 1,
-                  })}
-                  className="bg-[#6566fc] px-4 py-2 rounded-full flex-row items-center gap-2"
-                >
-                  <AntDesign name="plus" size={16} color="white" />
-                  <Text className="text-white font-semibold">Add</Text>
-                </Pressable>
-              </View>
-
-              {formData.investments.length === 0 ? (
-                <View className="bg-white rounded-xl p-6 items-center border border-dashed border-gray-300">
-                  <MaterialIcons name="trending-up" size={48} color="#d1d5db" />
-                  <Text className="text-gray-400 mt-2">No investments added</Text>
-                </View>
-              ) : (
-                <View className="gap-3">
-                  {formData?.investments.map((investment, index) => (
-                    <View
-                      key={index}
-                      className="bg-white rounded-xl p-4 flex-row items-center justify-between shadow-sm"
-                    >
-                      <View className="flex-1">
-                        <Text className="text-gray-800 font-bold text-base">
-                          {investment.investmentType}
-                        </Text>
-                        <Text className="text-[#6566fc] font-semibold text-sm mt-1">
-                          ₹{(investment?.amount ?? 0).toLocaleString()}
-                        </Text>
-                      </View>
-                      <View className="flex-row gap-2">
-                        <Pressable
-                          onPress={() => openInvestmentModal(investment, index)}
-                          style={({ pressed }) => ({
-                            transform: [{ scale: pressed ? 0.9 : 1 }],
-                            opacity: pressed ? 0.7 : 1,
-                          })}
-                          className="bg-[#6566fc]/10 p-2 rounded-lg"
-                        >
-                          <MaterialIcons name="edit" size={20} color="#6566fc" />
-                        </Pressable>
-                        <Pressable
-                          onPress={() => deleteInvestment(index)}
-                          style={({ pressed }) => ({
-                            transform: [{ scale: pressed ? 0.9 : 1 }],
-                            opacity: pressed ? 0.7 : 1,
-                          })}
-                          className="bg-red-50 p-2 rounded-lg"
-                        >
-                          <MaterialIcons name="delete" size={20} color="#ef4444" />
-                        </Pressable>
-                      </View>
+                    <View className="flex-row gap-2">
+                      <Pressable
+                        onPress={() => {
+                          setDraftInsurance(item);
+                          setEditingInsuranceIdx(idx);
+                          setInsuranceModalOpen(true);
+                        }}
+                      >
+                        <Ionicons name="create-outline" size={18} color={COLORS.primary} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() =>
+                          Alert.alert("Remove insurance?", "Delete this entry?", [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "Remove",
+                              style: "destructive",
+                              onPress: () =>
+                                setInsurances((prev) => prev.filter((_, i) => i !== idx)),
+                            },
+                          ])
+                        }
+                      >
+                        <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
+                      </Pressable>
                     </View>
-                  ))}
-                </View>
-              )}
-            </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </AppCard>
 
-            {/* Submit Button */}
-            <Pressable
-              onPress={handleSubmit}
-              disabled={isLoading}
-              style={({ pressed }) => ({
-                transform: [{ scale: pressed ? 0.98 : 1 }],
-                opacity: pressed || isLoading ? 0.8 : 1,
-              })}
-              className="bg-[#6566fc] py-4 rounded-xl items-center shadow-lg mb-8 mt-8"
-            >
-              {isLoading ? (
-                <ActivityIndicator color="white" />
-              ) : (
-                <Text className="text-white font-bold text-lg">
-                  Save Changes
-                </Text>
-              )}
-            </Pressable>
-          </View>
+          <AppCard>
+            <View className="mb-3 flex-row items-center justify-between">
+              <Text className="font-poppins-bold text-sm text-ink">
+                Investments ({investments.length})
+              </Text>
+              <AppButton
+                label="Add"
+                size="sm"
+                variant="secondary"
+                leftIcon={<Ionicons name="add" size={16} color={COLORS.primary} />}
+                onPress={() => {
+                  setDraftInvestment({ investmentType: "", amount: 0 });
+                  setEditingInvestmentIdx(null);
+                  setInvestmentModalOpen(true);
+                }}
+              />
+            </View>
+            {investments.length === 0 ? (
+              <Text className="font-poppins-regular text-xs text-ink-muted">
+                No investments added yet.
+              </Text>
+            ) : (
+              <View className="gap-2">
+                {investments.map((item, idx) => (
+                  <View
+                    key={`${item.investmentType}-${idx}`}
+                    className="flex-row items-center justify-between rounded-xl border border-border bg-canvas px-3.5 py-2.5"
+                  >
+                    <View className="flex-1 pr-2">
+                      <Text className="font-poppins-bold text-xs text-ink">
+                        {item.investmentType}
+                      </Text>
+                      <Text className="font-poppins-medium text-xs text-primary">
+                        {formatExactCurrency(item.amount)}
+                      </Text>
+                    </View>
+                    <View className="flex-row gap-2">
+                      <Pressable
+                        onPress={() => {
+                          setDraftInvestment(item);
+                          setEditingInvestmentIdx(idx);
+                          setInvestmentModalOpen(true);
+                        }}
+                      >
+                        <Ionicons name="create-outline" size={18} color={COLORS.primary} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() =>
+                          Alert.alert("Remove investment?", "Delete this entry?", [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "Remove",
+                              style: "destructive",
+                              onPress: () =>
+                                setInvestments((prev) => prev.filter((_, i) => i !== idx)),
+                            },
+                          ])
+                        }
+                      >
+                        <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
+                      </Pressable>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </AppCard>
+
+          <AppButton
+            label={isLoading ? "Saving changes..." : "Save Profile"}
+            size="lg"
+            fullWidth
+            loading={isLoading}
+            onPress={handleSave}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Insurance Modal */}
-      <Modal
-        visible={showInsuranceModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setShowInsuranceModal(false);
+      <InsuranceEditorModal
+        visible={insuranceModalOpen}
+        value={draftInsurance}
+        isEditing={editingInsuranceIdx !== null}
+        onChange={setDraftInsurance}
+        onSave={() => {
+          if (!draftInsurance.type.trim() || !draftInsurance.companyName.trim()) {
+            toast.error("Missing fields", "Enter both insurance type and provider.");
+            return;
+          }
+          setInsurances((prev) => {
+            const next = [...prev];
+            if (editingInsuranceIdx !== null) next[editingInsuranceIdx] = draftInsurance;
+            else next.push(draftInsurance);
+            return next;
+          });
+          setInsuranceModalOpen(false);
         }}
-      >
-        <View className="flex-1 justify-end bg-black/50">
-          <View className="bg-white rounded-t-3xl p-6 max-h-[80%]">
-            <View className="flex-row items-center justify-between mb-6">
-              <Text className="text-xl font-bold text-gray-800">
-                {editingInsuranceIndex !== null ? "Edit" : "Add"} Insurance
-              </Text>
-              <Pressable 
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setShowInsuranceModal(false);
-                }}
-                style={({ pressed }) => ({
-                  opacity: pressed ? 0.6 : 1,
-                })}
-              >
-                <Ionicons name="close" size={28} color="#9ca3af" />
-              </Pressable>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <View className="gap-4">
-                <InputField
-                isEditable={true}
-                  label="Insurance Type"
-                  value={currentInsurance.type ?? ""}
-                  onChangeText={(text) =>
-                    setCurrentInsurance({ ...currentInsurance, type: text })
-                  }
-                  placeholder="e.g., Life, Health, Car"
-                  icon={<MaterialCommunityIcons name="shield-check" size={20} color="#6566fc" />}
-                />
-
-                <InputField
-                isEditable={true}
-                  label="Company Name"
-                  value={currentInsurance.companyName ?? ""}
-                  onChangeText={(text) =>
-                    setCurrentInsurance({ ...currentInsurance, companyName: text })
-                  }
-                  placeholder="Enter insurance company"
-                  icon={<MaterialIcons name="business" size={20} color="#6566fc" />}
-                />
-              </View>
-
-              <Pressable
-                onPress={saveInsurance}
-                style={({ pressed }) => ({
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                  opacity: pressed ? 0.9 : 1,
-                })}
-                className="bg-[#6566fc] py-4 rounded-xl items-center mt-6"
-              >
-                <Text className="text-white font-bold text-lg">
-                  {editingInsuranceIndex !== null ? "Update" : "Add"} Insurance
-                </Text>
-              </Pressable>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Investment Modal */}
-      <Modal
-        visible={showInvestmentModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setShowInvestmentModal(false);
-        }}
-      >
-        <View className="flex-1 justify-end bg-black/50">
-          <View className="bg-white rounded-t-3xl p-6 max-h-[80%]">
-            <View className="flex-row items-center justify-between mb-6">
-              <Text className="text-xl font-bold text-gray-800">
-                {editingInvestmentIndex !== null ? "Edit" : "Add"} Investment
-              </Text>
-              <Pressable 
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setShowInvestmentModal(false);
-                }}
-                style={({ pressed }) => ({
-                  opacity: pressed ? 0.6 : 1,
-                })}
-              >
-                <Ionicons name="close" size={28} color="#9ca3af" />
-              </Pressable>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <View className="gap-4">
-                <InputField
-                  label="Investment Type"
-                  value={currentInvestment.investmentType ?? ""}
-                  onChangeText={(text) =>
-                    setCurrentInvestment({ ...currentInvestment, investmentType: text })
-                  }
-                  isEditable={true}
-                  placeholder="e.g., Stocks, Mutual Funds, Real Estate"
-                  icon={<MaterialIcons name="trending-up" size={20} color="#6566fc" />}
-                />
-
-                <InputField
-                isEditable={true}
-                  label="Amount"
-                  value={(currentInvestment.amount ?? 0).toString()}
-                  onChangeText={(text) =>
-                    setCurrentInvestment({
-                      ...currentInvestment,
-                      amount: parseFloat(text) || 0,
-                    })
-                  }
-                  placeholder="Enter investment amount"
-                  keyboardType="numeric"
-                  icon={<MaterialIcons name="attach-money" size={20} color="#6566fc" />}
-                />
-              </View>
-
-              <Pressable
-                onPress={saveInvestment}
-                style={({ pressed }) => ({
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                  opacity: pressed ? 0.9 : 1,
-                })}
-                className="bg-[#6566fc] py-4 rounded-xl items-center mt-6"
-              >
-                <Text className="text-white font-bold text-lg">
-                  {editingInvestmentIndex !== null ? "Update" : "Add"} Investment
-                </Text>
-              </Pressable>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-    </SafeAreaView>
-  );
-};
-
-// Reusable Input Field Component
-interface InputFieldProps {
-  label: string;
-  value: string;
-  onChangeText: (text: string) => void;
-  placeholder: string;
-  keyboardType?: any;
-  maxLength?: number;
-  autoCapitalize?: "none" | "sentences" | "words" | "characters";
-  multiline?: boolean;
-  numberOfLines?: number;
-  isEditable:boolean;
-  icon: React.ReactNode;
-}
-
-const InputField = ({
-  label,
-  value,
-  onChangeText,
-  placeholder,
-  keyboardType = "default",
-  maxLength,
-  autoCapitalize = "sentences",
-  multiline = false,
-  isEditable = true,
-  numberOfLines = 1,
-  icon,
-}: InputFieldProps) => (
-  <View>
-    <Text className="text-gray-700 font-semibold mb-2">{label}</Text>
-    <View className="bg-white border border-gray-200 rounded-xl px-4 py-3 flex-row items-center">
-      {icon}
-      <TextInput
-        value={value}
-        onChangeText={(text) => {
-          Haptics.selectionAsync();
-          onChangeText(text);
-        }}
-        placeholder={placeholder}
-        placeholderTextColor="#9ca3af"
-        keyboardType={keyboardType}
-        maxLength={maxLength}
-        autoCapitalize={autoCapitalize}
-        multiline={multiline}
-        numberOfLines={numberOfLines}
-        editable={isEditable}
-        selectTextOnFocus = {isEditable}
-        className="flex-1 ml-3 text-gray-800 text-base"
-        style={multiline ? { textAlignVertical: "top", minHeight: 80 } : {}}
+        onClose={() => setInsuranceModalOpen(false)}
       />
-    </View>
-  </View>
-);
 
-export default EditProfile;
-
-const styles = StyleSheet.create({
-  profileImage: {
-    resizeMode: "cover",
-  },
-});
+      <InvestmentEditorModal
+        visible={investmentModalOpen}
+        value={draftInvestment}
+        isEditing={editingInvestmentIdx !== null}
+        onChange={setDraftInvestment}
+        onSave={() => {
+          if (!draftInvestment.investmentType.trim() || draftInvestment.amount < 0) {
+            toast.error("Invalid entry", "Enter an investment type and valid amount.");
+            return;
+          }
+          setInvestments((prev) => {
+            const next = [...prev];
+            if (editingInvestmentIdx !== null) next[editingInvestmentIdx] = draftInvestment;
+            else next.push(draftInvestment);
+            return next;
+          });
+          setInvestmentModalOpen(false);
+        }}
+        onClose={() => setInvestmentModalOpen(false)}
+      />
+    </ScreenContainer>
+  );
+}

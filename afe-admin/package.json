@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --import ./tests/loader.mjs --test tests/*.test.ts",
-    "seed:admin": "node scripts/seed-admin.mjs"
+    "seed:admin": "node scripts/seed-admin.mjs",
+    "seed:sessions": "node scripts/seed-sessions.mjs",
+    "seed:users": "node scripts/seed-users.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

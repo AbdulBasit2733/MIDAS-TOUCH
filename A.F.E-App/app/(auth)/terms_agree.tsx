@@ -1,89 +1,88 @@
-import { View, Text, StyleSheet } from "react-native";
-import React, { useState } from "react";
-import { moderateScale, verticalScale } from "react-native-size-matters";
-import { Link } from "expo-router";
-import Checkbox from "expo-checkbox";
-const terms_agree = () => {
-  const [isChecked, setChecked] = useState(false);
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import React from "react";
+import { ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { SectionHeader } from "@/src/components/layout/SectionHeader";
+import { AppButton } from "@/src/components/ui/AppButton";
+import { AppCard } from "@/src/components/ui/AppCard";
+import { APP_BRAND, COLORS } from "@/src/config/theme";
+import { ENV } from "@/src/config/env";
+import { toast } from "@/src/utils/toast";
+
+async function openExternal(url: string) {
+  try {
+    await WebBrowser.openBrowserAsync(url);
+  } catch {
+    toast.error("Unable to open link", "Please try again later.");
+  }
+}
+
+export default function TermsAndPrivacyScreen() {
   return (
-    <View className="bg-white h-screen px-5 pt-10">
-      <Text
-        className="font-extrabold text-center text-[#ff9f1c]"
-        style={{ fontSize: moderateScale(20) }}
+    <SafeAreaView className="flex-1 bg-canvas">
+      <SectionHeader
+        title="Terms & Privacy"
+        subtitle={APP_BRAND.fullName}
+        onBack={() => router.back()}
+      />
+
+      <ScrollView
+        contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
       >
-        Terms And Conditions
-      </Text>
-      <View className="pt-12" style={{ gap: verticalScale(10) }}>
-        <Text style={{ fontSize: moderateScale(15) }}>
-          <Text className="font-semibold">1) Data Collection:</Text> We collect
-          personal details (name, email), financial data (transactions,
-          investments), and device information (IP address. browser type).
-        </Text>
-        <Text style={{ fontSize: moderateScale(15) }}>
-          <Text className="font-semibold">2) Data Usage:</Text> Your data is
-          used to provide personalized financial insights, improve services, and
-          communicate updates. browser type).
-        </Text>
-        <Text style={{ fontSize: moderateScale(15) }}>
-          <Text className="font-semibold"> 3) Data Protection:</Text> We store
-          your data securely with encryption, limit access to authorized
-          personnel, and never sell or share data for marketing. browser type).
-        </Text>
-        <Text style={{ fontSize: moderateScale(15) }}>
-          <Text className="font-semibold">4) Your Rights:</Text> You can access,
-          update, or delete your data anytime and withdraw consent for data
-          processing.
-        </Text>
-        <Text style={{ fontSize: moderateScale(15) }}>
-          <Text className="font-semibold">5) No Misuse:</Text>Wealth Engineers
-          strictly prohibits the unauthorized use of your data and ensures
-          compliance with legal standards.
-        </Text>
-      </View>
-      <View style={styles.section}>
-        <Checkbox
-          className=""
-          style={styles.checkbox}
-          value={isChecked}
-          onValueChange={setChecked}
-          color={isChecked ? "#4630EB" : undefined}
-        />
-        <Text>Do You Agree</Text>
-      </View>
-      {isChecked && (
-        <View style={{ paddingHorizontal: moderateScale(80) }}>
-          <Link
-            className="bg-[#ff9f1c] text-white py-3 rounded-md shadow"
-            style={{ marginTop: verticalScale(20) }}
-            href={"/(auth)/login"}
-          >
-            <Text className="w-fit text-center text-xl font-semibold">
-              Next
-            </Text>
-          </Link>
+        <AppCard>
+          <Text className="font-poppins-bold text-base text-ink">
+            About {APP_BRAND.shortName}
+          </Text>
+          <Text className="mt-2 font-poppins-regular text-sm text-ink-secondary leading-6">
+            {APP_BRAND.fullName} ({APP_BRAND.shortName}) provides financial literacy workshops, tutorials, and session registration services. Content inside this app is for educational purposes only and does not constitute personalized investment or tax advice.
+          </Text>
+        </AppCard>
+
+        <AppCard>
+          <Text className="font-poppins-bold text-base text-ink">
+            Data Minimization & Privacy
+          </Text>
+          <Text className="mt-2 font-poppins-regular text-sm text-ink-secondary leading-6">
+            We collect only the account and workshop details you choose to provide (such as name, email, phone number, and optional financial profile details). Your contacts are never accessed or uploaded. Optional identity numbers (Aadhar / PAN) are encrypted at rest and never required to browse sessions or tutorials.
+          </Text>
+        </AppCard>
+
+        <AppCard>
+          <Text className="font-poppins-bold text-base text-ink">
+            Your Rights & Account Deletion
+          </Text>
+          <Text className="mt-2 font-poppins-regular text-sm text-ink-secondary leading-6">
+            You may permanently delete your account and associated personal data at any time from Profile → Delete Account inside the app, or using our web deletion request page below.
+          </Text>
+        </AppCard>
+
+        <View className="gap-3 pt-1">
+          <AppButton
+            label="View Full Privacy Policy"
+            variant="secondary"
+            leftIcon={<Ionicons name="shield-checkmark-outline" size={18} color={COLORS.primary} />}
+            onPress={() => openExternal(ENV.PRIVACY_URL)}
+            fullWidth
+          />
+          <AppButton
+            label="View Terms of Service"
+            variant="outline"
+            leftIcon={<Ionicons name="document-text-outline" size={18} color={COLORS.ink} />}
+            onPress={() => openExternal(ENV.TERMS_URL)}
+            fullWidth
+          />
+          <AppButton
+            label="Web Account Deletion Page"
+            variant="outline"
+            leftIcon={<Ionicons name="trash-outline" size={18} color={COLORS.danger} />}
+            onPress={() => openExternal(ENV.WEB_DELETE_ACCOUNT_URL)}
+            fullWidth
+          />
         </View>
-      )}
-    </View>
+      </ScrollView>
+    </SafeAreaView>
   );
-};
-
-export default terms_agree;
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    marginHorizontal: moderateScale(16),
-    marginVertical: verticalScale(32),
-  },
-  section: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: verticalScale(30),
-  },
-  paragraph: {
-    fontSize: moderateScale(15),
-  },
-  checkbox: {
-    margin: moderateScale(8),
-  },
-});
+}

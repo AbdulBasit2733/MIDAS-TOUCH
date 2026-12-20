@@ -50,16 +50,9 @@ export const ADMIN_NAV_ITEMS: NavItemConfig[] = [
     group: "Management",
   },
   {
-    href: "/profile",
-    label: "Profile",
-    description: "Administrator details and password",
-    icon: "profile",
-    group: "Account",
-  },
-  {
     href: "/settings",
     label: "Settings",
-    description: "Theme preferences & Play compliance URLs",
+    description: "Profile, password, appearance & compliance links",
     icon: "settings",
     group: "Account",
   },
